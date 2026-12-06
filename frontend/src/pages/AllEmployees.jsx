@@ -1,5 +1,8 @@
 import { useEffect, useState, useRef } from "react";
+import { Link } from "react-router-dom";
 import {
+  Eye,
+  Fingerprint,
   Plus,
   Search,
   Pencil,
@@ -26,6 +29,8 @@ import {
 } from "../features/employees/employeeSlice";
 
 import EmployeeForm from "../components/employees/EmployeeForm";
+import MachinePanel from "../components/employees/MachinePanel";
+import api from "../services/api";
 
 const Employees = () => {
   const dispatch = useAppDispatch();
@@ -44,6 +49,7 @@ const Employees = () => {
   const [modalOpen, setModalOpen] = useState(false);
   const [selectedEmployee, setSelectedEmployee] = useState(null);
   const [saving, setSaving] = useState(false);
+  const [machineEmployee, setMachineEmployee] = useState(null);
 
   // Bulk import states
   const [bulkModalOpen, setBulkModalOpen] = useState(false);
@@ -141,6 +147,34 @@ const Employees = () => {
     );
 
     if (!confirmed) return;
+
+    // মেশিনে যুক্ত থাকলে মেশিন থেকেও মুছবে কি না জিজ্ঞাসা
+    if (employee.deviceMappings?.length) {
+      const alsoMachine = window.confirm(
+        "এই কর্মী ফিঙ্গারপ্রিন্ট মেশিনেও যুক্ত আছে। মেশিন থেকেও মুছে ফেলবেন?\n\nOK = মেশিন থেকেও মুছুন\nCancel = শুধু সফটওয়্যার থেকে মুছুন",
+      );
+      if (alsoMachine) {
+        try {
+          const { data } = await api.get(`/employees/${employee._id}/machine`);
+          const ids = (data.devices || []).filter((d) => d.mapped).map((d) => d._id);
+          if (ids.length) {
+            const res = await api.post(`/employees/${employee._id}/machine/remove`, { devices: ids });
+            const failed = (res.data.results || []).filter((r) => !r.ok);
+            if (failed.length) {
+              const goOn = window.confirm(
+                `${failed.map((f) => `${f.deviceName}: ${f.message}`).join("\n")}\n\nতবুও সফটওয়্যার থেকে মুছবেন?`,
+              );
+              if (!goOn) return;
+            }
+          }
+        } catch (e) {
+          const goOn = window.confirm(
+            `মেশিন থেকে মোছা যায়নি (${e?.response?.data?.message || e.message}).\nতবুও সফটওয়্যার থেকে মুছবেন?`,
+          );
+          if (!goOn) return;
+        }
+      }
+    }
 
     try {
       await dispatch(deleteEmployee(employee._id)).unwrap();
@@ -611,7 +645,12 @@ const Employees = () => {
 
                     <td className="p-3 font-medium">
                       <div className="flex flex-col">
-                        <span>{employee.name}</span>
+                        <Link
+                          to={`/employees/${employee._id}`}
+                          className="text-slate-800 hover:text-blue-600 hover:underline"
+                        >
+                          {employee.name}
+                        </Link>
                         {(!employee.deviceMappings ||
                           employee.deviceMappings.length === 0) && (
                           <span className="mt-0.5 text-[11px] font-normal text-amber-600">
@@ -643,6 +682,22 @@ const Employees = () => {
 
                     <td className="p-3">
                       <div className="flex justify-end gap-2">
+                        <Link
+                          to={`/employees/${employee._id}`}
+                          className="rounded-lg p-2 text-slate-600 hover:bg-slate-100"
+                          title="Profile দেখুন"
+                        >
+                          <Eye size={17} />
+                        </Link>
+
+                        <button
+                          onClick={() => setMachineEmployee(employee)}
+                          className="rounded-lg p-2 text-emerald-600 hover:bg-emerald-50"
+                          title="ফিঙ্গারপ্রিন্ট মেশিনে Add / Update / Delete"
+                        >
+                          <Fingerprint size={17} />
+                        </button>
+
                         <button
                           onClick={() => openEditModal(employee)}
                           className="rounded-lg p-2 text-blue-600 hover:bg-blue-50"
@@ -728,6 +783,34 @@ const Employees = () => {
                 onSubmit={handleSubmit}
                 submitting={saving}
               />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Fingerprint Machine Modal */}
+      {machineEmployee && (
+        <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/50 p-3 sm:p-6">
+          <div className="my-auto w-full max-w-3xl rounded-xl bg-white shadow-xl">
+            <div className="flex items-center justify-between rounded-t-xl border-b px-5 py-4">
+              <div>
+                <h2 className="text-lg font-bold text-slate-800">ফিঙ্গারপ্রিন্ট মেশিন</h2>
+                <p className="text-xs text-slate-500">
+                  {machineEmployee.name} ({machineEmployee.employeeId})
+                </p>
+              </div>
+              <button
+                onClick={() => {
+                  setMachineEmployee(null);
+                  loadEmployees();
+                }}
+                className="rounded-lg p-2 hover:bg-slate-100"
+              >
+                <X size={20} />
+              </button>
+            </div>
+            <div className="p-5">
+              <MachinePanel employeeId={machineEmployee._id} canManage />
             </div>
           </div>
         </div>

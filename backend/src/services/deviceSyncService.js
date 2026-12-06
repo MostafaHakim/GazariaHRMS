@@ -238,4 +238,4 @@ const syncPullDevice = async (device) => {
   }
 };
 
-module.exports = { syncPullDevice, testPullConnection, errorMessage };
+module.exports = { syncPullDevice, testPullConnection, errorMessage, createZk, safeDisconnect, connectionHint };

@@ -1,4 +1,5 @@
 const Employee = require("../models/Employee");
+const SalaryIncrement = require("../models/SalaryIncrement");
 
 const validateOrgReferences = async (data, companyId) => {
   const Department = require("../models/Department");
@@ -276,6 +277,14 @@ exports.updateEmployee = async (req, res, next) => {
           });
     }
 
+    const before = await Employee.findOne({
+      _id: req.params.id,
+      company: req.companyId,
+      isDeleted: false,
+    })
+      .select("employeeId grossSalary basicSalary")
+      .lean();
+
     const employee = await Employee.findOneAndUpdate(
       {
         _id: req.params.id,
@@ -296,6 +305,40 @@ exports.updateEmployee = async (req, res, next) => {
         success: false,
         message: "Employee not found",
       });
+    }
+
+    // এডিট ফর্ম থেকে বেতন বদলালেও ইতিহাসে রাখি
+    if (before) {
+      const newGross = employee.grossSalary || 0;
+      const newBasic = employee.basicSalary || 0;
+      const pg = before.grossSalary || 0;
+      const pb = before.basicSalary || 0;
+      if (newGross !== pg || newBasic !== pb) {
+        const useGross = newGross !== pg;
+        const diff = useGross ? newGross - pg : newBasic - pb;
+        const base = useGross ? pg : pb;
+        try {
+          await SalaryIncrement.create({
+            company: req.companyId,
+            employee: employee._id,
+            employeeId: employee.employeeId,
+            effectiveDate: new Date(),
+            type: "ADJUSTMENT",
+            previousGross: pg,
+            newGross,
+            previousBasic: pb,
+            newBasic,
+            incrementAmount: Math.round(diff * 100) / 100,
+            incrementPercent: base > 0 ? Math.round((diff / base) * 10000) / 100 : 0,
+            note: "Employee edit ফর্ম থেকে পরিবর্তন",
+            source: "EMPLOYEE_EDIT",
+            createdBy: req.user?._id || null,
+            createdByName: req.user?.name || "",
+          });
+        } catch (historyError) {
+          console.error("Salary history write failed:", historyError.message);
+        }
+      }
     }
 
     res.status(200).json({

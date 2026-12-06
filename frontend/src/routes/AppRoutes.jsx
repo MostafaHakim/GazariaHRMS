@@ -4,6 +4,7 @@ import AdminLayout from "../components/layout/AdminLayout";
 
 import Dashboard from "../pages/Dashboard";
 import Employees from "../pages/AllEmployees";
+import EmployeeProfile from "../pages/EmployeeProfile";
 import Departments from "../pages/Departments";
 import Designations from "../pages/Designations";
 import Attendance from "../pages/Attendance";
@@ -41,6 +42,7 @@ const AppRoutes = () => {
 
           <Route path="/dashboard" element={<Dashboard />} />
           <Route path="/employees" element={<Employees />} />
+          <Route path="/employees/:id" element={<EmployeeProfile />} />
           <Route path="/departments" element={<Departments />} />
           <Route path="/designations" element={<Designations />} />
           <Route path="/attendance" element={<Attendance />} />
