@@ -13,6 +13,7 @@ const weeklyRosterRoutes = require("./routes/weeklyRosterRoutes");
 const rosterPlanRoutes = require("./routes/rosterPlanRoutes");
 const dailyAttendanceRoutes = require("./routes/dailyAttendanceRoutes");
 const holidayRoutes = require("./routes/holidayRoutes");
+const retirementRoutes = require("./routes/retirementRoutes");
 const leaveRoutes = require("./routes/leaveRoutes");
 const admsRoutes = require("./routes/admsRoutes");
 const authRoutes = require("./routes/authRoutes");
@@ -135,6 +136,7 @@ app.use("/api", readOnlyFor("ACCOUNTS"));
 
 // Employee Routes
 app.use("/api/employees", employeeRoutes);
+app.use("/api/retirements", requireCompany, retirementRoutes);
 app.use("/api/departments", departmentRoutes);
 app.use("/api/designations", designationRoutes);
 app.use("/api/attendance", attendanceRoutes);

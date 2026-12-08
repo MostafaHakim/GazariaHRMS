@@ -853,6 +853,41 @@ const getDepartmentDailySheet = async (req, res, next) => {
 };
 
 /**
+ * সেকশন-ওয়াইজ ডেইলি রিপোর্ট (JSON)
+ * Query: date=YYYY-MM-DD, department(optional)
+ */
+const getSectionReport = async (req, res, next) => {
+  try {
+    const { buildSectionReport } = require("../services/sectionReportService");
+    const report = await buildSectionReport(req.companyId, req.query.date, {
+      department: req.query.department || undefined,
+    });
+    res.status(200).json({ success: true, company: req.company?.name || "", ...report });
+  } catch (error) {
+    if (error.status === 400) return res.status(400).json({ success: false, message: error.message });
+    next(error);
+  }
+};
+
+/** একই রিপোর্ট Excel (.xlsx) হিসেবে ডাউনলোড */
+const exportSectionReport = async (req, res, next) => {
+  try {
+    const { buildSectionReport, buildSectionWorkbook } = require("../services/sectionReportService");
+    const report = await buildSectionReport(req.companyId, req.query.date, {
+      department: req.query.department || undefined,
+    });
+    const wb = await buildSectionWorkbook(report, req.company?.name || "");
+    res.setHeader("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+    res.setHeader("Content-Disposition", `attachment; filename="section-report-${report.date}.xlsx"`);
+    await wb.xlsx.write(res);
+    res.end();
+  } catch (error) {
+    if (error.status === 400) return res.status(400).json({ success: false, message: error.message });
+    next(error);
+  }
+};
+
+/**
  * OT / Late summary for a month
  * Query: month=YYYY-MM, type=ot|late|both
  */
@@ -957,4 +992,6 @@ module.exports = {
   getSectionJobCards,
   getDepartmentDailySheet,
   getOtLateReport,
+  getSectionReport,
+  exportSectionReport,
 };

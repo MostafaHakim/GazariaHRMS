@@ -8,6 +8,7 @@ import {
   AlertTriangle,
 } from "lucide-react";
 import api from "../services/api";
+import SectionDailyReport from "../components/reports/SectionDailyReport";
 import { useAppDispatch } from "../hooks/useAppDispatch";
 import { useAppSelector } from "../hooks/useAppSelector";
 import { fetchDepartments } from "../features/departments/departmentSlice";
@@ -64,6 +65,7 @@ const getCurrentMonth = () => {
 };
 
 const TAB = {
+  SECTION: "section",
   DEPT: "department",
   OT: "ot",
   LATE: "late",
@@ -73,7 +75,7 @@ const Reports = () => {
   const dispatch = useAppDispatch();
   const departments = useAppSelector((s) => s.departments.departments) || [];
 
-  const [tab, setTab] = useState(TAB.DEPT);
+  const [tab, setTab] = useState(TAB.SECTION);
   const [date, setDate] = useState(getToday());
   const [month, setMonth] = useState(getCurrentMonth());
   const [department, setDepartment] = useState("");
@@ -222,6 +224,17 @@ const Reports = () => {
       {/* Tabs */}
       <div className="flex flex-wrap gap-2">
         <button
+          onClick={() => setTab(TAB.SECTION)}
+          className={`flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium ${
+            tab === TAB.SECTION
+              ? "bg-emerald-600 text-white"
+              : "border bg-white text-slate-700 hover:bg-slate-50"
+          }`}
+        >
+          <Building2 size={16} />
+          Section Daily Report
+        </button>
+        <button
           onClick={() => setTab(TAB.DEPT)}
           className={`flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium ${
             tab === TAB.DEPT
@@ -256,7 +269,10 @@ const Reports = () => {
         </button>
       </div>
 
+      {tab === TAB.SECTION && <SectionDailyReport />}
+
       {/* Filters */}
+      {tab !== TAB.SECTION && (
       <div className="flex flex-wrap items-end gap-3 rounded-xl border bg-white p-4">
         {tab === TAB.DEPT ? (
           <>
@@ -324,8 +340,9 @@ const Reports = () => {
           </button>
         )}
       </div>
+      )}
 
-      {error && (
+      {tab !== TAB.SECTION && error && (
         <div className="rounded-lg bg-red-50 p-3 text-sm text-red-700">
           {error}
         </div>

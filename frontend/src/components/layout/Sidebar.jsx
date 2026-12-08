@@ -24,9 +24,10 @@ import {
   ClipboardList,
   Network,
   BarChart3,
+  UserMinus,
 } from "lucide-react";
 import { useAppSelector } from "../../hooks/useAppSelector";
-
+import Logo from "../../assets/logo.png";
 const menuGroups = [
   {
     title: "MAIN MENU",
@@ -55,6 +56,12 @@ const menuGroups = [
         label: "Employees",
         path: "/employees",
         icon: Users,
+        roles: ["ADMIN", "HR"],
+      },
+      {
+        label: "Retirement",
+        path: "/retirements",
+        icon: UserMinus,
         roles: ["ADMIN", "HR"],
       },
       {
@@ -232,8 +239,8 @@ const Sidebar = ({ open, onClose }) => {
         {/* Logo */}
         <div className="flex h-20 items-center justify-between border-b border-white/10 px-5">
           <div className="flex items-center gap-3">
-            <div className="rounded-xl bg-emerald-500 p-2.5 text-white">
-              <Factory size={24} />
+            <div className="rounded-xl bg-white p-2 text-white border-2 border-gray-200">
+              <img src={Logo} alt="" />
             </div>
 
             <div>

@@ -18,6 +18,7 @@ import Holidays from "../pages/Holidays";
 import JobCard from "../pages/JobCard";
 import Reports from "../pages/Reports";
 import Leaves from "../pages/Leaves";
+import Retirements from "../pages/Retirements";
 import Payroll from "../pages/Payroll";
 import AdvanceLoans from "../pages/AdvanceLoans";
 import Users from "../pages/Users";
@@ -56,6 +57,7 @@ const AppRoutes = () => {
           <Route path="/monthly-attendance" element={<MonthlyAttendance />} />
           <Route path="/holidays" element={<Holidays />} />
           <Route path="/leaves" element={<Leaves />} />
+          <Route path="/retirements" element={<Retirements />} />
           <Route path="/job-card" element={<JobCard />} />
           <Route path="/reports" element={<Reports />} />
           <Route path="/payroll" element={<Payroll />} />

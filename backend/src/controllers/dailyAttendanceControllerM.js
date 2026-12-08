@@ -5,6 +5,7 @@ const {
 const DailyAttendance = require("../models/DailyAttendance");
 const Shift = require("../models/Shift");
 const Employee = require("../models/Employee");
+const mongoose = require("mongoose");
 
 const MAX_RANGE_DAYS = 93;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -620,6 +621,156 @@ const getEmployeeJobCard = async (req, res, next) => {
 };
 
 /**
+ * Section-wise Job Cards — একটি Section-এর সব কর্মীর পুরো মাসের Job Card একসাথে
+ * Query: month=YYYY-MM, section (নাম অথবা __NONE__), department (optional mongo id)
+ */
+const emptyJobCardSummary = () => ({
+  present: 0,
+  late: 0,
+  absent: 0,
+  incomplete: 0,
+  weeklyOff: 0,
+  holiday: 0,
+  leave: 0,
+  payableDays: 0,
+  totalWorkedMinutes: 0,
+  totalOvertimeMinutes: 0,
+  totalLateMinutes: 0,
+  totalEarlyLeaveMinutes: 0,
+});
+
+const STATUS_TO_SUMMARY_KEY = {
+  PRESENT: "present",
+  LATE: "late",
+  ABSENT: "absent",
+  INCOMPLETE: "incomplete",
+  WEEKLY_OFF: "weeklyOff",
+  HOLIDAY: "holiday",
+  LEAVE: "leave",
+};
+
+const getSectionJobCards = async (req, res, next) => {
+  try {
+    const { month, section, department } = req.query;
+
+    if (!month || !/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) {
+      return res.status(400).json({
+        success: false,
+        message: "Valid month required (YYYY-MM)",
+      });
+    }
+
+    if (!section) {
+      return res.status(400).json({
+        success: false,
+        message: "section is required",
+      });
+    }
+
+    if (department && !mongoose.isValidObjectId(department)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid department",
+      });
+    }
+
+    const [year, monthNumber] = month.split("-").map(Number);
+    const startDate = new Date(Date.UTC(year, monthNumber - 1, 1));
+    const endDate = new Date(Date.UTC(year, monthNumber, 1));
+
+    const employeeFilter = { company: req.companyId, isDeleted: { $ne: true } };
+    if (section === "__NONE__") {
+      employeeFilter.$or = [{ section: "" }, { section: null }];
+    } else {
+      employeeFilter.section = section;
+    }
+    if (department) employeeFilter.department = department;
+
+    const employees = await Employee.find(employeeFilter)
+      .select("employeeId name nameBangla section department designation")
+      .populate("department", "name")
+      .populate("designation", "name")
+      .lean();
+
+    const base = {
+      success: true,
+      month,
+      section: section === "__NONE__" ? "" : section,
+      company: req.company?.name || "",
+      cards: [],
+      skipped: 0,
+    };
+
+    if (!employees.length) {
+      return res.status(200).json(base);
+    }
+
+    const records = await DailyAttendance.find({
+      company: req.companyId,
+      employee: { $in: employees.map((e) => e._id) },
+      attendanceDate: { $gte: startDate, $lt: endDate },
+    })
+      .populate("shift", "name code startTime endTime")
+      .sort({ attendanceDate: 1 })
+      .lean();
+
+    const byEmployee = new Map();
+    for (const r of records) {
+      const key = String(r.employee);
+      if (!byEmployee.has(key)) byEmployee.set(key, []);
+      byEmployee.get(key).push(r);
+    }
+
+    const cards = [];
+    let skipped = 0;
+
+    for (const emp of employees) {
+      const days = byEmployee.get(String(emp._id)) || [];
+      // Calculate করা হয়নি এমন কর্মী বাদ — কিন্তু গুনে জানানো হবে
+      if (!days.length) {
+        skipped++;
+        continue;
+      }
+
+      const summary = emptyJobCardSummary();
+      for (const r of days) {
+        const key = STATUS_TO_SUMMARY_KEY[r.status];
+        if (key) summary[key]++;
+        if (r.status === "PRESENT" || r.status === "LATE") summary.payableDays++;
+        summary.totalWorkedMinutes += r.netWorkedMinutes || 0;
+        summary.totalOvertimeMinutes += r.overtimeMinutes || 0;
+        summary.totalLateMinutes += r.lateMinutes || 0;
+        summary.totalEarlyLeaveMinutes += r.earlyLeaveMinutes || 0;
+      }
+
+      cards.push({
+        employee: {
+          _id: emp._id,
+          employeeId: emp.employeeId,
+          name: emp.name,
+          nameBangla: emp.nameBangla || "",
+          section: emp.section || "",
+          department: emp.department?.name || "",
+          designation: emp.designation?.name || "",
+        },
+        days,
+        summary,
+      });
+    }
+
+    cards.sort((a, b) =>
+      a.employee.employeeId.localeCompare(b.employee.employeeId, undefined, {
+        numeric: true,
+      }),
+    );
+
+    res.status(200).json({ ...base, cards, skipped });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
  * Department-wise daily attendance sheet
  * Query: date=YYYY-MM-DD, department (optional mongo id)
  */
@@ -803,6 +954,7 @@ module.exports = {
   getMonthlyAttendance,
   manualUpdateAttendance,
   getEmployeeJobCard,
+  getSectionJobCards,
   getDepartmentDailySheet,
   getOtLateReport,
 };

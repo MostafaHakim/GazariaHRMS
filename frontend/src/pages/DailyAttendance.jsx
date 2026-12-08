@@ -19,6 +19,7 @@ import {
   clearDailyAttendanceMessages,
 } from "../features/dailyAttendance/dailyAttendanceSlice";
 
+import SectionDailyReport from "../components/reports/SectionDailyReport";
 import AttendanceSummary from "../components/dailyAttendance/AttendanceSummary";
 import DailyAttendanceTable from "../components/dailyAttendance/DailyAttendanceTable";
 
@@ -57,6 +58,7 @@ const DailyAttendance = () => {
   const [status, setStatus] = useState("");
   const [section, setSection] = useState("");
   const [page, setPage] = useState(1);
+  const [showSectionReport, setShowSectionReport] = useState(false);
 
   const buildParams = (pageNo) => ({
     ...(rangeMode ? { from: fromDate, to: toDate } : { date }),
@@ -116,6 +118,13 @@ const DailyAttendance = () => {
           </p>
         </div>
 
+        <div className="flex gap-2">
+        <button
+          onClick={() => setShowSectionReport((v) => !v)}
+          className={`flex items-center justify-center gap-2 rounded-lg border px-4 py-2.5 text-sm font-medium ${showSectionReport ? "border-emerald-600 bg-emerald-600 text-white" : "border-gray-300 bg-white text-gray-700 hover:bg-gray-50"}`}
+        >
+          Section Report
+        </button>
         <button
           onClick={loadAttendance}
           disabled={loading}
@@ -124,7 +133,10 @@ const DailyAttendance = () => {
           <RefreshCw size={17} className={loading ? "animate-spin" : ""} />
           Refresh
         </button>
+        </div>
       </div>
+
+      {showSectionReport && <SectionDailyReport />}
 
       {/* Date and Calculation */}
       <div className="rounded-xl border border-gray-200 bg-white p-5">

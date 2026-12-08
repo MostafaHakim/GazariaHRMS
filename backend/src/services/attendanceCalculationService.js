@@ -342,8 +342,16 @@ const calculateDailyAttendance = async (dateString, options = {}) => {
       continue;
     }
 
+    // রিটায়ারমেন্ট: ইফেক্টিভ ডেট (শেষ কর্মদিবস) পর্যন্ত হিসাব চলবে, তার পরের দিন থেকে বাদ
     const empStatus = String(employee.employmentStatus || "").toLowerCase();
-    if (empStatus && empStatus !== "active") {
+    const ret = employee.retirement;
+    const retEffective =
+      ret && ["SCHEDULED", "COMPLETED"].includes(ret.status) && ret.effectiveDate
+        ? new Date(ret.effectiveDate).getTime()
+        : null;
+    const leftBeforeDate = retEffective !== null && retEffective < attendanceDate.getTime();
+    const inactive = empStatus && empStatus !== "active" && !(empStatus === "retired" && !leftBeforeDate);
+    if (inactive || leftBeforeDate) {
       skipped++;
       continue;
     }

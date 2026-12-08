@@ -1,4 +1,5 @@
 const Employee = require("../models/Employee");
+const { applyDueRetirements } = require("../services/retirementService");
 const SalaryIncrement = require("../models/SalaryIncrement");
 
 const validateOrgReferences = async (data, companyId) => {
@@ -85,7 +86,15 @@ exports.getEmployees = async (req, res, next) => {
     const limit = Math.min(100, Math.max(1, Number(req.query.limit) || 20));
     const skip = (page - 1) * limit;
 
-    const filter = { company: req.companyId, isDeleted: false };
+    // ইফেক্টিভ ডেট পার হওয়া রিটায়ারমেন্ট আগে কার্যকর করে নিই
+    await applyDueRetirements(req.companyId);
+
+    // Retired কর্মী এখানে দেখা যায় না — শুধু Retirement পেজে
+    const filter = {
+      company: req.companyId,
+      isDeleted: false,
+      employmentStatus: { $ne: "Retired" },
+    };
 
     if (req.query.search) {
       const search = req.query.search.trim();
@@ -102,7 +111,7 @@ exports.getEmployees = async (req, res, next) => {
       filter.department = req.query.department;
     }
 
-    if (req.query.status) {
+    if (req.query.status && req.query.status !== "Retired") {
       filter.employmentStatus = req.query.status;
     }
 
@@ -116,7 +125,11 @@ exports.getEmployees = async (req, res, next) => {
     }
 
     // Section ড্রপডাউনের তালিকা (Department বাছা থাকলে শুধু সেই Department-এর)
-    const sectionScope = { company: req.companyId, isDeleted: false };
+    const sectionScope = {
+      company: req.companyId,
+      isDeleted: false,
+      employmentStatus: { $ne: "Retired" },
+    };
     if (req.query.department) sectionScope.department = req.query.department;
 
     const [employees, total, activeCount, allCount, sectionList] =
@@ -137,7 +150,11 @@ exports.getEmployees = async (req, res, next) => {
           isDeleted: false,
           employmentStatus: "Active",
         }),
-        Employee.countDocuments({ company: req.companyId, isDeleted: false }),
+        Employee.countDocuments({
+          company: req.companyId,
+          isDeleted: false,
+          employmentStatus: { $ne: "Retired" },
+        }),
         Employee.distinct("section", sectionScope),
       ]);
 
@@ -196,6 +213,8 @@ exports.getEmployeeById = async (req, res, next) => {
 exports.createEmployee = async (req, res, next) => {
   try {
     const employeeData = pickEmployeeFields(req.body);
+    if (employeeData.employmentStatus === "Retired")
+      return res.status(400).json({ success: false, message: "Retired করতে Retirement পেজ ব্যবহার করুন" });
     const referenceError = await validateOrgReferences(
       employeeData,
       req.companyId,
@@ -250,6 +269,12 @@ exports.createEmployee = async (req, res, next) => {
 exports.updateEmployee = async (req, res, next) => {
   try {
     const employeeData = pickEmployeeFields(req.body);
+    if (employeeData.employmentStatus === "Retired")
+      return res.status(400).json({ success: false, message: "Retired করতে Retirement পেজ ব্যবহার করুন" });
+    // Retired কর্মীর স্ট্যাটাস এখান থেকে বদলানো যাবে না (Retirement পেজে Reinstate আছে)
+    const current = await Employee.findOne({ _id: req.params.id, company: req.companyId, isDeleted: false }).select("employmentStatus").lean();
+    if (current?.employmentStatus === "Retired")
+      return res.status(409).json({ success: false, message: "Retired কর্মী এডিট করা যাবে না — আগে Retirement পেজ থেকে Reinstate করুন" });
     const referenceError = await validateOrgReferences(
       employeeData,
       req.companyId,
@@ -359,35 +384,12 @@ exports.updateEmployee = async (req, res, next) => {
   }
 };
 
-// SOFT DELETE EMPLOYEE
-exports.deleteEmployee = async (req, res, next) => {
-  try {
-    const employee = await Employee.findOneAndUpdate(
-      {
-        _id: req.params.id,
-        company: req.companyId,
-        isDeleted: false,
-      },
-      {
-        $set: { isDeleted: true },
-      },
-      { new: true },
-    );
-
-    if (!employee) {
-      return res.status(404).json({
-        success: false,
-        message: "Employee not found",
-      });
-    }
-
-    res.status(200).json({
-      success: true,
-      message: "Employee moved to deleted records",
-    });
-  } catch (error) {
-    next(error);
-  }
+// DELETE বন্ধ — কর্মী চলে গেলে/যাবে হলে Retirement ব্যবহার করতে হবে
+exports.deleteEmployee = async (req, res) => {
+  res.status(405).json({
+    success: false,
+    message: "কর্মী ডিলিট করা যায় না। চলে যাওয়া/যাবে এমন কর্মীর জন্য Retirement পেজ ব্যবহার করুন।",
+  });
 };
 
 // BULK CREATE EMPLOYEES
@@ -502,7 +504,7 @@ exports.bulkCreateEmployees = async (req, res, next) => {
         }
 
         // Defaults
-        if (!employeeData.employmentStatus) {
+        if (!employeeData.employmentStatus || employeeData.employmentStatus === "Retired") {
           employeeData.employmentStatus = "Active";
         }
         if (!employeeData.employmentType) {

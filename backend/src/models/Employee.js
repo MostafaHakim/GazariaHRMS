@@ -133,8 +133,29 @@ const employeeSchema = new mongoose.Schema(
 
     employmentStatus: {
       type: String,
-      enum: ["Active", "Inactive", "Resigned", "Terminated"],
+      enum: ["Active", "Inactive", "Resigned", "Terminated", "Retired"],
       default: "Active",
+    },
+
+    // রিটায়ারমেন্ট / চাকরি ছাড়া: effectiveDate (শেষ কর্মদিবস) পার হলে employmentStatus = "Retired" হয়ে যায়
+    retirement: {
+      status: {
+        type: String,
+        enum: ["SCHEDULED", "COMPLETED", "CANCELLED"],
+        default: undefined,
+      },
+      type: {
+        type: String,
+        enum: ["Retirement", "Resignation", "Termination", "Other"],
+        default: "Retirement",
+      },
+      applicationDate: { type: Date, default: null },
+      effectiveDate: { type: Date, default: null },
+      reason: { type: String, trim: true, default: "" },
+      note: { type: String, trim: true, default: "" },
+      recordedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
+      recordedByName: { type: String, default: "" },
+      completedAt: { type: Date, default: null },
     },
 
     bloodGroup: {
@@ -210,5 +231,6 @@ employeeSchema.index({ company: 1, employeeId: 1 }, { unique: true, name: "compa
 employeeSchema.index({ name: 1 });
 employeeSchema.index({ department: 1 });
 employeeSchema.index({ employmentStatus: 1 });
+employeeSchema.index({ company: 1, "retirement.status": 1, "retirement.effectiveDate": 1 });
 
 module.exports = mongoose.model("Employee", employeeSchema);

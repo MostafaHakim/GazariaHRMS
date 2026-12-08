@@ -76,6 +76,21 @@ const startCronJobs = () => {
     { timezone: "Asia/Dhaka" },
   );
 
+  // প্রতিদিন 00:10 BD — ইফেক্টিভ ডেট পার হওয়া রিটায়ারমেন্ট কার্যকর (কর্মী disabled)
+  cron.schedule(
+    "10 0 * * *",
+    async () => {
+      try {
+        const { applyDueRetirements } = require("./retirementService");
+        const n = await applyDueRetirements();
+        if (n) console.log(`[CRON] ${n} retirement(s) applied`);
+      } catch (err) {
+        console.error("[CRON] Retirement apply failed:", err.message);
+      }
+    },
+    { timezone: "Asia/Dhaka" },
+  );
+
   // Every Saturday 00:05 BD — চলতি সপ্তাহের Roster আছে কিনা যাচাই (বছরের Roster আগেই বানানো থাকার কথা)
   cron.schedule(
     "5 0 * * 6",

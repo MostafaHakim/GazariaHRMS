@@ -12,7 +12,7 @@ import {
 import { useAppDispatch } from "../hooks/useAppDispatch";
 import { useAppSelector } from "../hooks/useAppSelector";
 import { login, clearAuthError } from "../features/auth/authSlice";
-
+import Logo from "../assets/logo.png";
 const Login = () => {
   const dispatch = useAppDispatch();
   const location = useLocation();
@@ -42,13 +42,13 @@ const Login = () => {
   return (
     <div className="flex min-h-screen items-center justify-center bg-gray-200 p-4">
       <div className="w-full max-w-md">
-        <div className="mb-6 flex items-center justify-center gap-3">
-          <div className="rounded-xl bg-emerald-500 p-3 text-white">
-            <Factory size={28} />
+        <div className="mb-2 flex items-center justify-center gap-3 bg-white rounded-t-2xl shadow-2xl p-1">
+          <div className="rounded-xl bg-white p-2 text-white border-2 border-gray-200">
+            <img src={Logo} alt="" />
           </div>
           <div>
-            <h1 className="text-2xl font-bold text-white">GAZARIA</h1>
-            <p className="text-[11px] tracking-[3px] text-emerald-400">
+            <h1 className="text-2xl font-bold text-emerald-500">GAZARIA</h1>
+            <p className="text-[11px] tracking-[3px] text-orange-950">
               HR MANAGEMENT
             </p>
           </div>
@@ -56,7 +56,7 @@ const Login = () => {
 
         <form
           onSubmit={handleSubmit}
-          className="space-y-5 rounded-2xl bg-white p-7 shadow-2xl"
+          className="space-y-5 rounded-b-2xl bg-white p-7 shadow-2xl"
         >
           <div>
             <h2 className="text-xl font-bold text-slate-800">Sign in</h2>

@@ -9,12 +9,14 @@ const {
   getMonthlyAttendance,
   manualUpdateAttendance,
   getEmployeeJobCard,
+  getSectionJobCards,
   getDepartmentDailySheet,
   getOtLateReport,
 } = require("../controllers/dailyAttendanceController");
 
 router.get("/monthly", getMonthlyAttendance);
 router.get("/job-card", getEmployeeJobCard);
+router.get("/section-job-cards", getSectionJobCards);
 router.get("/department-sheet", getDepartmentDailySheet);
 router.get("/ot-late-report", getOtLateReport);
 router.post("/calculate", runDailyCalculation);

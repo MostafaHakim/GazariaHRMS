@@ -1,12 +1,12 @@
 import { useEffect, useState, useRef } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import {
   Eye,
   Fingerprint,
   Plus,
   Search,
   Pencil,
-  Trash2,
+  UserMinus,
   Users,
   X,
   RefreshCw,
@@ -24,7 +24,6 @@ import {
   fetchEmployees,
   createEmployee,
   updateEmployee,
-  deleteEmployee,
   bulkCreateEmployees,
 } from "../features/employees/employeeSlice";
 
@@ -34,6 +33,7 @@ import api from "../services/api";
 
 const Employees = () => {
   const dispatch = useAppDispatch();
+  const navigate = useNavigate();
 
   const { employees, loading, error, total, stats, pagination, sections } =
     useAppSelector((state) => state.employees);
@@ -141,47 +141,9 @@ const Employees = () => {
     }
   };
 
-  const handleDelete = async (employee) => {
-    const confirmed = window.confirm(
-      `Are you sure you want to delete ${employee.name}?`,
-    );
-
-    if (!confirmed) return;
-
-    // মেশিনে যুক্ত থাকলে মেশিন থেকেও মুছবে কি না জিজ্ঞাসা
-    if (employee.deviceMappings?.length) {
-      const alsoMachine = window.confirm(
-        "এই কর্মী ফিঙ্গারপ্রিন্ট মেশিনেও যুক্ত আছে। মেশিন থেকেও মুছে ফেলবেন?\n\nOK = মেশিন থেকেও মুছুন\nCancel = শুধু সফটওয়্যার থেকে মুছুন",
-      );
-      if (alsoMachine) {
-        try {
-          const { data } = await api.get(`/employees/${employee._id}/machine`);
-          const ids = (data.devices || []).filter((d) => d.mapped).map((d) => d._id);
-          if (ids.length) {
-            const res = await api.post(`/employees/${employee._id}/machine/remove`, { devices: ids });
-            const failed = (res.data.results || []).filter((r) => !r.ok);
-            if (failed.length) {
-              const goOn = window.confirm(
-                `${failed.map((f) => `${f.deviceName}: ${f.message}`).join("\n")}\n\nতবুও সফটওয়্যার থেকে মুছবেন?`,
-              );
-              if (!goOn) return;
-            }
-          }
-        } catch (e) {
-          const goOn = window.confirm(
-            `মেশিন থেকে মোছা যায়নি (${e?.response?.data?.message || e.message}).\nতবুও সফটওয়্যার থেকে মুছবেন?`,
-          );
-          if (!goOn) return;
-        }
-      }
-    }
-
-    try {
-      await dispatch(deleteEmployee(employee._id)).unwrap();
-      loadEmployees();
-    } catch (err) {
-      alert(typeof err === "string" ? err : "Unable to delete employee");
-    }
+  // ডিলিট নেই — চলে যাওয়া/যাবে এমন কর্মীর জন্য Retirement পেজ
+  const handleRetire = (employee) => {
+    navigate(`/retirements?employee=${employee._id}`);
   };
 
   // ---------- Bulk Import Helpers ----------
@@ -678,6 +640,16 @@ const Employees = () => {
                       >
                         {employee.employmentStatus}
                       </span>
+                      {employee.retirement?.status === "SCHEDULED" && (
+                        <span className="ml-1 rounded-full bg-amber-100 px-2 py-1 text-[11px] text-amber-700">
+                          যাবে{" "}
+                          {new Date(employee.retirement.effectiveDate).toLocaleDateString("en-GB", {
+                            timeZone: "UTC",
+                            day: "2-digit",
+                            month: "short",
+                          })}
+                        </span>
+                      )}
                     </td>
 
                     <td className="p-3">
@@ -707,11 +679,11 @@ const Employees = () => {
                         </button>
 
                         <button
-                          onClick={() => handleDelete(employee)}
+                          onClick={() => handleRetire(employee)}
                           className="rounded-lg p-2 text-red-600 hover:bg-red-50"
-                          title="Delete Employee"
+                          title="Retirement (চলে গেছে / যাবে)"
                         >
-                          <Trash2 size={17} />
+                          <UserMinus size={17} />
                         </button>
                       </div>
                     </td>
