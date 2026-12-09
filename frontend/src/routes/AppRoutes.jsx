@@ -15,10 +15,20 @@ import Devices from "../pages/Devices";
 import DailyAttendance from "../pages/DailyAttendance";
 import MonthlyAttendance from "../pages/MonthlyAttendance";
 import Holidays from "../pages/Holidays";
+import WorkingDays from "../pages/WorkingDays";
 import JobCard from "../pages/JobCard";
 import Reports from "../pages/Reports";
 import Leaves from "../pages/Leaves";
 import Retirements from "../pages/Retirements";
+import AccountsDashboard from "../pages/accounts/AccountsDashboard";
+import Vouchers from "../pages/accounts/Vouchers";
+import Invoices from "../pages/accounts/Invoices";
+import Cheques from "../pages/accounts/Cheques";
+import Parties from "../pages/accounts/Parties";
+import ChartOfAccounts from "../pages/accounts/ChartOfAccounts";
+import AccountsReports from "../pages/accounts/AccountsReports";
+import AccountsSettings from "../pages/accounts/AccountsSettings";
+import { useAppSelector } from "../hooks/useAppSelector";
 import Payroll from "../pages/Payroll";
 import AdvanceLoans from "../pages/AdvanceLoans";
 import Users from "../pages/Users";
@@ -30,6 +40,12 @@ import CompanyAccess from "../pages/finance/CompanyAccess";
 import Companies from "../pages/Companies";
 import Login from "../pages/Login";
 import ProtectedRoute from "../components/auth/ProtectedRoute";
+
+// কোম্পানি বদলালে অ্যাকাউন্টস পেজ নতুন করে লোড হবে
+const Co = ({ children }) => {
+  const id = useAppSelector((s) => s.company.activeCompanyId);
+  return <div key={id}>{children}</div>;
+};
 
 const AppRoutes = () => {
   return (
@@ -56,8 +72,17 @@ const AppRoutes = () => {
           <Route path="/daily-attendance" element={<DailyAttendance />} />
           <Route path="/monthly-attendance" element={<MonthlyAttendance />} />
           <Route path="/holidays" element={<Holidays />} />
+          <Route path="/working-days" element={<WorkingDays />} />
           <Route path="/leaves" element={<Leaves />} />
           <Route path="/retirements" element={<Retirements />} />
+          <Route path="/accounts" element={<Co><AccountsDashboard /></Co>} />
+          <Route path="/accounts/vouchers" element={<Co><Vouchers /></Co>} />
+          <Route path="/accounts/invoices" element={<Co><Invoices /></Co>} />
+          <Route path="/accounts/cheques" element={<Co><Cheques /></Co>} />
+          <Route path="/accounts/parties" element={<Co><Parties /></Co>} />
+          <Route path="/accounts/chart" element={<Co><ChartOfAccounts /></Co>} />
+          <Route path="/accounts/reports" element={<Co><AccountsReports /></Co>} />
+          <Route path="/accounts/settings" element={<Co><AccountsSettings /></Co>} />
           <Route path="/job-card" element={<JobCard />} />
           <Route path="/reports" element={<Reports />} />
           <Route path="/payroll" element={<Payroll />} />

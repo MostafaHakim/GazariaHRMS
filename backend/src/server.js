@@ -14,6 +14,9 @@ const rosterPlanRoutes = require("./routes/rosterPlanRoutes");
 const dailyAttendanceRoutes = require("./routes/dailyAttendanceRoutes");
 const holidayRoutes = require("./routes/holidayRoutes");
 const retirementRoutes = require("./routes/retirementRoutes");
+const accountsRoutes = require("./routes/accountsRoutes");
+const accountsGroupRoutes = require("./routes/accountsGroupRoutes");
+const workingDayRoutes = require("./routes/workingDayRoutes");
 const leaveRoutes = require("./routes/leaveRoutes");
 const admsRoutes = require("./routes/admsRoutes");
 const authRoutes = require("./routes/authRoutes");
@@ -130,6 +133,9 @@ app.use("/api/users", userAccessRoutes);
 app.use("/api/finance", requireCompany, financeRoutes);
 app.use("/api/devices", deviceRoutes);
 app.use("/api/advances", requireCompany, advanceRoutes);
+// Accounts মডিউল: ACCOUNTS রোল লিখতে পারে, তাই read-only নিয়মের আগে (রোল চেক accountsRoutes নিজেই করে)
+app.use("/api/accounts-group", accountsGroupRoutes);
+app.use("/api/accounts", requireCompany, accountsRoutes);
 
 // বাকি সব রুটে ACCOUNTS রোল শুধু দেখতে পারবে (GET)
 app.use("/api", readOnlyFor("ACCOUNTS"));
@@ -137,6 +143,7 @@ app.use("/api", readOnlyFor("ACCOUNTS"));
 // Employee Routes
 app.use("/api/employees", employeeRoutes);
 app.use("/api/retirements", requireCompany, retirementRoutes);
+app.use("/api/working-days", requireCompany, workingDayRoutes);
 app.use("/api/departments", departmentRoutes);
 app.use("/api/designations", designationRoutes);
 app.use("/api/attendance", attendanceRoutes);

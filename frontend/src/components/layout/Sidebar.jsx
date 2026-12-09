@@ -25,9 +25,16 @@ import {
   Network,
   BarChart3,
   UserMinus,
+  CalendarCheck,
+  Landmark,
+  FileText,
+  Banknote,
+  Contact,
+  BookOpen,
+  Settings2,
 } from "lucide-react";
 import { useAppSelector } from "../../hooks/useAppSelector";
-import Logo from "../../assets/logo.png";
+
 const menuGroups = [
   {
     title: "MAIN MENU",
@@ -125,6 +132,12 @@ const menuGroups = [
         roles: ["ADMIN", "HR"],
       },
       {
+        label: "Friday Working Days",
+        path: "/working-days",
+        icon: CalendarCheck,
+        roles: ["ADMIN", "HR"],
+      },
+      {
         label: "Job Card",
         path: "/job-card",
         icon: FileBarChart,
@@ -177,6 +190,60 @@ const menuGroups = [
         path: "/payment-history",
         icon: History,
         roles: ["ADMIN", "HR", "ACCOUNTS"],
+      },
+    ],
+  },
+  {
+    title: "ACCOUNTS",
+    roles: ["ADMIN", "ACCOUNTS"],
+    items: [
+      {
+        label: "Accounts Dashboard",
+        path: "/accounts",
+        icon: Landmark,
+        roles: ["ADMIN", "ACCOUNTS"],
+      },
+      {
+        label: "Vouchers",
+        path: "/accounts/vouchers",
+        icon: FileText,
+        roles: ["ADMIN", "ACCOUNTS"],
+      },
+      {
+        label: "Invoices",
+        path: "/accounts/invoices",
+        icon: Receipt,
+        roles: ["ADMIN", "ACCOUNTS"],
+      },
+      {
+        label: "Cheques",
+        path: "/accounts/cheques",
+        icon: Banknote,
+        roles: ["ADMIN", "ACCOUNTS"],
+      },
+      {
+        label: "Parties",
+        path: "/accounts/parties",
+        icon: Contact,
+        roles: ["ADMIN", "ACCOUNTS"],
+      },
+      {
+        label: "Chart of Accounts",
+        path: "/accounts/chart",
+        icon: BookOpen,
+        roles: ["ADMIN", "ACCOUNTS"],
+      },
+      {
+        label: "Account Reports",
+        path: "/accounts/reports",
+        icon: FileBarChart,
+        roles: ["ADMIN", "ACCOUNTS"],
+      },
+      {
+        label: "Accounts Settings",
+        path: "/accounts/settings",
+        icon: Settings2,
+        roles: ["ADMIN", "ACCOUNTS"],
       },
     ],
   },
@@ -239,8 +306,8 @@ const Sidebar = ({ open, onClose }) => {
         {/* Logo */}
         <div className="flex h-20 items-center justify-between border-b border-white/10 px-5">
           <div className="flex items-center gap-3">
-            <div className="rounded-xl bg-white p-2 text-white border-2 border-gray-200">
-              <img src={Logo} alt="" />
+            <div className="rounded-xl bg-emerald-500 p-2.5 text-white">
+              <Factory size={24} />
             </div>
 
             <div>

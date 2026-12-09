@@ -1,6 +1,7 @@
 const Employee = require("../models/Employee");
 const AttendanceLog = require("../models/AttendanceLog");
 const WeeklyRoster = require("../models/WeeklyRoster");
+const WorkingDay = require("../models/WorkingDay");
 const Holiday = require("../models/Holiday");
 const DailyAttendance = require("../models/DailyAttendance");
 const Leave = require("../models/Leave");
@@ -237,6 +238,20 @@ const calculateDailyAttendance = async (dateString, options = {}) => {
 
   const friday = isFriday(dateString);
 
+  // শুক্রবারকে কর্মদিবস ঘোষণা (অন্য দিনের ছুটির বদলে) — নির্বাচিত শিফট/বিভাগের জন্য WEEKLY_OFF/OT নয়
+  const workingDayDoc = friday
+    ? await WorkingDay.findOne({ company: options.companyId, date: dayStart, isActive: true }).lean()
+    : null;
+  const idOf = (v) => String((v && v._id) || v);
+  const workingDayApplies = (employee, shift) => {
+    if (!workingDayDoc) return false;
+    const shifts = workingDayDoc.shifts || [];
+    const depts = workingDayDoc.departments || [];
+    if (shifts.length && !shifts.some((x) => idOf(x) === idOf(shift))) return false;
+    if (depts.length && !depts.some((x) => idOf(x) === idOf(employee.department))) return false;
+    return true;
+  };
+
   // এই তারিখে Approved Leave আছে এমন কর্মী
   const leavesOnDate = await Leave.find({
     company: options.companyId,
@@ -398,9 +413,14 @@ const calculateDailyAttendance = async (dateString, options = {}) => {
       (employee.deviceMappings || []).filter((m) => m.deviceId && m.deviceUserId)
         .length > 0;
 
+    const fridayOff = friday && !workingDayApplies(employee, shift);
+
     let remarks = "";
+    if (friday && !fridayOff) {
+      remarks = `Friday working day (${workingDayDoc.name || "adjusted"})`;
+    }
     if (!hasMapping) {
-      remarks = "Matched by employeeId (no device mapping)";
+      remarks = [remarks, "Matched by employeeId (no device mapping)"].filter(Boolean).join(" | ");
     }
 
     const firstLog = dedupedLogs.length > 0 ? dedupedLogs[0] : null;
@@ -425,7 +445,7 @@ const calculateDailyAttendance = async (dateString, options = {}) => {
     );
 
     // ---- Friday Weekly Off ----
-    if (friday) {
+    if (fridayOff) {
       if (dedupedLogs.length >= 2) {
         workedMinutes = minutesBetween(firstIn, lastOut);
         // শুক্রবার: লাঞ্চ ব্রেক কাটা (সকাল-বিকাল/রাত হলে ৬০ মিনিট; দুপুর ২টার আগে শেষ হলে বা নাইটে কাটা হবে না)
