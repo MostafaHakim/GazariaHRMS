@@ -109,7 +109,7 @@ const Departments = () => {
         <button
           onClick={openAddModal}
           disabled={!activeCompanyId}
-          className="flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2.5 text-white hover:bg-emerald-700"
+          className="flex items-center gap-2 rounded-lg bg-brand-600 px-4 py-2.5 text-white hover:bg-brand-700"
         >
           <Plus size={18} />
           Add Department
@@ -124,7 +124,7 @@ const Departments = () => {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search department..."
-            className="w-full rounded-lg border py-2.5 pl-10 pr-3 outline-none focus:border-emerald-500"
+            className="w-full rounded-lg border py-2.5 pl-10 pr-3 outline-none focus:border-brand-500"
           />
         </div>
 
@@ -279,7 +279,7 @@ const Departments = () => {
 
                 <button
                   type="submit"
-                  className="rounded-lg bg-emerald-600 px-5 py-2 text-white"
+                  className="rounded-lg bg-brand-600 px-5 py-2 text-white"
                 >
                   {editId ? "Update" : "Save"}
                 </button>

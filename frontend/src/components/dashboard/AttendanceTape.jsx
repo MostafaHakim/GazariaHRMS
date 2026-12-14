@@ -4,7 +4,7 @@ import { AlertCircle, CalendarDays, RefreshCw } from "lucide-react";
 
 // প্রতিটি অংশ একে অপরের থেকে আলাদা (একজন কর্মী একটিতেই পড়ে)
 const SEGMENTS = [
-  { key: "present", label: "সময়মতো", color: "bg-emerald-400" },
+  { key: "present", label: "সময়মতো", color: "bg-brand-400" },
   { key: "late", label: "লেট", color: "bg-amber-400" },
   { key: "night", label: "নাইট চলমান", color: "bg-indigo-400" },
   { key: "incomplete", label: "এক পাঞ্চ", color: "bg-violet-400" },
@@ -85,13 +85,13 @@ const AttendanceTape = ({
             onClick={onRefresh}
             disabled={refreshing}
             aria-label="উপস্থিতির তথ্য রিফ্রেশ করুন"
-            className="rounded-md border border-slate-700 p-1.5 text-slate-300 transition hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400 disabled:opacity-60"
+            className="rounded-md border border-slate-700 p-1.5 text-slate-300 transition hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-400 disabled:opacity-60"
           >
             <RefreshCw size={14} className={refreshing ? "animate-spin" : ""} />
           </button>
           <Link
             to="/daily-attendance"
-            className="rounded-md border border-slate-600 px-3 py-1.5 text-sm font-medium text-slate-100 transition hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-400"
+            className="rounded-md border border-slate-600 px-3 py-1.5 text-sm font-medium text-slate-100 transition hover:bg-slate-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-400"
           >
             বিস্তারিত দেখুন
           </Link>
@@ -126,7 +126,7 @@ const AttendanceTape = ({
           </div>
           <Link
             to="/attendance"
-            className="rounded-md bg-emerald-500 px-4 py-2 text-sm font-semibold text-slate-950 transition hover:bg-emerald-400"
+            className="rounded-md bg-brand-500 px-4 py-2 text-sm font-semibold text-slate-950 transition hover:bg-brand-400"
           >
             Attendance এ যান
           </Link>
@@ -140,7 +140,7 @@ const AttendanceTape = ({
             <span className="text-lg text-slate-300">
               জন উপস্থিত, মোট {workingTotal} জনের মধ্যে
             </span>
-            <span className="rounded-full bg-emerald-400/15 px-2.5 py-0.5 text-sm font-medium text-emerald-300">
+            <span className="rounded-full bg-brand-400/15 px-2.5 py-0.5 text-sm font-medium text-brand-300">
               হার {rate}%
             </span>
           </p>

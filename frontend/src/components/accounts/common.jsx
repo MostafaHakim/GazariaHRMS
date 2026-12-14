@@ -14,12 +14,12 @@ export const fmtDate = (d) =>
 export const today = () => new Date(Date.now() + 6 * 3600 * 1000).toISOString().slice(0, 10);
 export const monthStart = () => today().slice(0, 8) + "01";
 export const toInput = (d) => (d ? new Date(d).toISOString().slice(0, 10) : "");
-export const errMsg = (e) => e?.response?.data?.message || e?.message || "Something went wrong";
+export const errMsg = (e) => (typeof e === "string" ? e : null) || e?.response?.data?.message || e?.message || "Something went wrong";
 
 export const inputCls =
-  "w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-emerald-500";
+  "w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-brand-500";
 export const btnPrimary =
-  "inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-50";
+  "inline-flex items-center gap-2 rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50";
 export const btnGhost =
   "inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 hover:bg-slate-50 disabled:opacity-50";
 export const th = "border-b bg-slate-50 px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-slate-600";
@@ -112,7 +112,7 @@ export const ReportBox = ({ title, subtitle, company, onExcel, children, landsca
     <div className="space-y-3">
       <div className="flex justify-end gap-2">
         <button type="button" onClick={onExcel} className={btnGhost}>
-          <FileSpreadsheet size={16} className="text-emerald-600" /> Excel
+          <FileSpreadsheet size={16} className="text-brand-600" /> Excel
         </button>
         <button
           type="button"

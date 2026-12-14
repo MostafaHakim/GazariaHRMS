@@ -1,10 +1,15 @@
 import { useEffect, useState } from "react";
 import { UserPlus, ShieldCheck, Loader2, X, KeyRound } from "lucide-react";
 
-import api from "../services/api";
 import { useAppSelector } from "../hooks/useAppSelector";
 import { useAppDispatch } from "../hooks/useAppDispatch";
 import { fetchCompanies } from "../features/company/companySlice";
+import {
+  fetchUsers,
+  saveUser,
+  fetchPunchEmployees,
+  clearPunchEmployees,
+} from "../features/users/userSlice";
 
 const ROLES = [
   { value: "ADMIN", label: "Group Admin", hint: "Everything, incl. users & payroll finalize/paid" },
@@ -14,51 +19,42 @@ const ROLES = [
 ];
 
 const emptyForm = { name: "", username: "", email: "", role: "HR", password: "", companyAccess: [], defaultCompany: "", punchEmployees: [] };
-const inputClass = "w-full rounded-lg border px-3 py-2 text-sm outline-none focus:border-emerald-500";
+const inputClass = "w-full rounded-lg border px-3 py-2 text-sm outline-none focus:border-brand-500";
 
 const Users = () => {
   const me = useAppSelector((s) => s.auth.user);
   const dispatch = useAppDispatch();
   const { companies, activeCompanyId } = useAppSelector((s) => s.company);
-  const [users, setUsers] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const users = useAppSelector((s) => s.users.items);
+  const loading = useAppSelector((s) => s.users.loading);
+  const saving = useAppSelector((s) => s.users.saving);
+  const empOptions = useAppSelector((s) => s.users.punchEmployees);
   const [error, setError] = useState("");
   const [modal, setModal] = useState(null); // { mode: "create" | "edit", user? }
   const [form, setForm] = useState(emptyForm);
-  const [saving, setSaving] = useState(false);
   const [empSearch, setEmpSearch] = useState("");
-  const [empOptions, setEmpOptions] = useState([]);
 
-  const [reloadKey, setReloadKey] = useState(0);
-  const load = () => setReloadKey((k) => k + 1);
 
   useEffect(() => { dispatch(fetchCompanies()); }, [dispatch]);
 
   useEffect(() => {
-    let alive = true;
-    api
-      .get("/auth/users")
-      .then(({ data }) => alive && setUsers(data.users))
-      .catch((e) => alive && setError(e.response?.data?.message || "Failed to load users"))
-      .finally(() => alive && setLoading(false));
-    return () => {
-      alive = false;
-    };
-  }, [reloadKey]);
+    dispatch(fetchUsers())
+      .unwrap()
+      .catch((message) => setError(message));
+  }, [dispatch]);
 
   // SECURITY রোলে: নির্বাচিত কোম্পানির Active কর্মীর তালিকা (বাছাইয়ের জন্য)
   const secCompany = form.companyAccess[0] || "";
   useEffect(() => {
-    if (!modal || form.role !== "SECURITY" || !secCompany) { setEmpOptions([]); return; }
-    let alive = true;
+    if (!modal || form.role !== "SECURITY" || !secCompany) {
+      dispatch(clearPunchEmployees());
+      return undefined;
+    }
     const t = setTimeout(() => {
-      api
-        .get("/users/punch-employees", { params: { company: secCompany, search: empSearch || undefined } })
-        .then(({ data }) => alive && setEmpOptions(data.employees || []))
-        .catch(() => alive && setEmpOptions([]));
+      dispatch(fetchPunchEmployees({ company: secCompany, search: empSearch }));
     }, 300);
-    return () => { alive = false; clearTimeout(t); };
-  }, [modal, form.role, secCompany, empSearch]);
+    return () => clearTimeout(t);
+  }, [dispatch, modal, form.role, secCompany, empSearch]);
 
   const toggleEmp = (id) =>
     setForm((f) => ({ ...f, punchEmployees: f.punchEmployees.includes(id) ? f.punchEmployees.filter((x) => x !== id) : [...f.punchEmployees, id] }));
@@ -73,22 +69,18 @@ const Users = () => {
 
   const submit = async (e) => {
     e.preventDefault();
-    setSaving(true);
     setError("");
     try {
       if (modal.mode === "create") {
-        await api.post("/auth/users", form);
+        await dispatch(saveUser({ body: form })).unwrap();
       } else {
         const body = { name: form.name, email: form.email, role: form.role, isActive: form.isActive, companyAccess: form.role === "ADMIN" ? [] : form.companyAccess, defaultCompany: form.role === "ADMIN" ? null : form.defaultCompany, punchEmployees: form.role === "SECURITY" ? form.punchEmployees : undefined };
         if (form.password) body.password = form.password;
-        await api.put(`/auth/users/${modal.user.id}`, body);
+        await dispatch(saveUser({ id: modal.user.id, body })).unwrap();
       }
       setModal(null);
-      load();
     } catch (err) {
-      setError(err.response?.data?.message || "Failed to save user");
-    } finally {
-      setSaving(false);
+      setError(err || "Failed to save user");
     }
   };
 
@@ -104,7 +96,7 @@ const Users = () => {
             <p className="text-xs text-slate-500">Who can sign in to Gazaria HRMS</p>
           </div>
         </div>
-        <button onClick={openCreate} className="flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700">
+        <button onClick={openCreate} className="flex items-center gap-2 rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700">
           <UserPlus size={16} /> Add User
         </button>
       </div>
@@ -208,7 +200,7 @@ const Users = () => {
                   <div className="mb-1 flex items-center justify-between">
                     <label className="text-sm font-medium text-slate-700">Employees allowed to punch ({form.punchEmployees.length} selected)</label>
                     <div className="flex gap-2 text-xs">
-                      <button type="button" className="text-emerald-700 underline" onClick={() => setForm((f) => ({ ...f, punchEmployees: [...new Set([...f.punchEmployees, ...empOptions.map((o) => o._id)])] }))}>Select shown</button>
+                      <button type="button" className="text-brand-700 underline" onClick={() => setForm((f) => ({ ...f, punchEmployees: [...new Set([...f.punchEmployees, ...empOptions.map((o) => o._id)])] }))}>Select shown</button>
                       <button type="button" className="text-slate-500 underline" onClick={() => setForm((f) => ({ ...f, punchEmployees: [] }))}>Clear</button>
                     </div>
                   </div>
@@ -239,7 +231,7 @@ const Users = () => {
 
             <div className="flex justify-end gap-2 pt-2">
               <button type="button" onClick={() => setModal(null)} className="rounded-lg border px-4 py-2 text-sm">Cancel</button>
-              <button disabled={saving} className="flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60">
+              <button disabled={saving} className="flex items-center gap-2 rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-60">
                 {saving && <Loader2 size={15} className="animate-spin" />} Save
               </button>
             </div>

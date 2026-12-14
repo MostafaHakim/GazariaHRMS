@@ -165,7 +165,7 @@ const MonthlyAttendance = () => {
           <button
             onClick={exportCSV}
             disabled={!records.length || loading}
-            className="flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
+            className="flex items-center gap-2 rounded-lg bg-brand-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
           >
             <FileSpreadsheet size={17} />
             Export CSV
@@ -190,7 +190,7 @@ const MonthlyAttendance = () => {
               type="month"
               value={month}
               onChange={(event) => setMonth(event.target.value)}
-              className="w-full rounded-lg border border-gray-300 py-2.5 pl-10 pr-3 outline-none focus:border-emerald-600"
+              className="w-full rounded-lg border border-gray-300 py-2.5 pl-10 pr-3 outline-none focus:border-brand-600"
             />
           </div>
         </div>
@@ -250,7 +250,7 @@ const MonthlyAttendance = () => {
 
         <div className="rounded-xl border bg-white p-5">
           <p className="text-sm text-gray-500">Total OT Hours</p>
-          <h3 className="mt-2 text-xl font-bold text-emerald-700">
+          <h3 className="mt-2 text-xl font-bold text-brand-700">
             {formatHours(summary?.overtimeMinutes)}
           </h3>
         </div>
@@ -332,7 +332,7 @@ const MonthlyAttendance = () => {
                       {formatHours(record.workingMinutes)}
                     </td>
 
-                    <td className="px-4 py-4 font-semibold text-emerald-700">
+                    <td className="px-4 py-4 font-semibold text-brand-700">
                       {formatHours(record.overtimeMinutes)}
                     </td>
                   </tr>

@@ -152,7 +152,7 @@ const EmployeeForm = ({ employee, onClose, onSubmit, submitting }) => {
   };
 
   const inputClass =
-    "w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100";
+    "w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100";
 
   const labelClass = "mb-1.5 block text-sm font-medium text-slate-700";
 
@@ -526,7 +526,7 @@ const EmployeeForm = ({ employee, onClose, onSubmit, submitting }) => {
           <button
             type="button"
             onClick={addDeviceMapping}
-            className="flex items-center gap-1 text-sm font-medium text-emerald-700"
+            className="flex items-center gap-1 text-sm font-medium text-brand-700"
           >
             <Plus size={17} />
             Add Device
@@ -607,7 +607,7 @@ const EmployeeForm = ({ employee, onClose, onSubmit, submitting }) => {
         <button
           type="submit"
           disabled={submitting}
-          className="rounded-lg bg-emerald-600 px-6 py-2.5 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
+          className="rounded-lg bg-brand-600 px-6 py-2.5 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
         >
           {submitting
             ? "Saving..."

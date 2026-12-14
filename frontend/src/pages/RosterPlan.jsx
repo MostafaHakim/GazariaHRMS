@@ -7,10 +7,10 @@ import {
   ArrowLeftRight,
   X,
 } from "lucide-react";
-import api from "../services/api";
 import { useAppDispatch } from "../hooks/useAppDispatch";
 import { useAppSelector } from "../hooks/useAppSelector";
 import { fetchDepartments } from "../features/departments/departmentSlice";
+import { fetchRosterPreview, runRosterPlanAction } from "../features/rosterPlan/rosterPlanSlice";
 
 const toInput = (d) => d.toISOString().slice(0, 10);
 const bdToday = () => new Date(Date.now() + 6 * 60 * 60 * 1000);
@@ -47,10 +47,10 @@ const RosterPlan = () => {
   const [department, setDepartment] = useState("");
   const [section, setSection] = useState("");
   const [search, setSearch] = useState("");
-  const [data, setData] = useState(null);
+  const data = useAppSelector((s) => s.rosterPlan.data);
+  const loading = useAppSelector((s) => s.rosterPlan.loading);
+  const busy = useAppSelector((s) => s.rosterPlan.busy);
   const [selected, setSelected] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
@@ -71,25 +71,22 @@ const RosterPlan = () => {
   }, [dispatch, activeCompanyId]);
 
   const load = useCallback(async () => {
-    setLoading(true);
     setError("");
     try {
-      const res = await api.get("/roster-plans/preview", {
-        params: {
+      await dispatch(
+        fetchRosterPreview({
           from: range.from,
           to: range.to,
           department: department || undefined,
           section: section || undefined,
           search: search.trim() || undefined,
-        },
-      });
-      setData(res.data);
+        }),
+      ).unwrap();
     } catch (err) {
-      setError(err.response?.data?.message || "ডাটা লোড করা যায়নি");
-    } finally {
-      setLoading(false);
+      setError(err || "ডাটা লোড করা যায়নি");
     }
-  }, [range, department, section, search, activeCompanyId]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dispatch, range, department, section, search, activeCompanyId]);
 
   useEffect(() => {
     const t = setTimeout(load, 300);
@@ -104,8 +101,8 @@ const RosterPlan = () => {
     const map = new Map();
     let i = 0;
     shifts.forEach((s) => {
-      if (s.isNightShift) map.set(s._id, "bg-indigo-100 text-indigo-800 border-indigo-300");
-      else if (/^DAY/i.test(s.code)) map.set(s._id, "bg-amber-100 text-amber-800 border-amber-300");
+      if (s.isNightShift) map.set(s._id, "bg-purple-50 text-purple-700 border-purple-300");
+      else if (/^DAY/i.test(s.code)) map.set(s._id, "bg-amber-50 text-amber-700 border-amber-200");
       else map.set(s._id, PALETTE[i++ % PALETTE.length]);
     });
     return map;
@@ -129,26 +126,23 @@ const RosterPlan = () => {
     setSelected((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
 
   const run = async (fn, okText) => {
-    setBusy(true);
     setError("");
     setMessage("");
     try {
-      const res = await fn();
-      const s = res.data.summary || res.data.generated;
+      const data = await fn();
+      const s = data.summary || data.generated;
       let extra = "";
       if (s) {
         extra = ` (নতুন ${s.created}, আপডেট ${s.updated}, Manual অক্ষত ${s.manualPreserved}`;
         if (s.unassigned) extra += `, প্যাটার্ন নেই ${s.unassigned} জন`;
         extra += ")";
       }
-      setMessage((res.data.message || okText) + extra);
+      setMessage((data.message || okText) + extra);
       await load();
       return true;
     } catch (err) {
-      setError(err.response?.data?.message || "কাজটি সম্পন্ন হয়নি");
+      setError(err || "কাজটি সম্পন্ন হয়নি");
       return false;
-    } finally {
-      setBusy(false);
     }
   };
 
@@ -167,14 +161,19 @@ const RosterPlan = () => {
     if (!ok) return;
     const done = await run(
       () =>
-        api.post("/roster-plans/assign", {
-          employeeIds: selected,
-          type,
-          shiftIds,
-          intervalWeeks: Number(interval),
-          effectiveFrom,
-          generateTo: alsoGenerate ? range.to : undefined,
-        }),
+        dispatch(
+          runRosterPlanAction({
+            action: "assign",
+            body: {
+              employeeIds: selected,
+              type,
+              shiftIds,
+              intervalWeeks: Number(interval),
+              effectiveFrom,
+              generateTo: alsoGenerate ? range.to : undefined,
+            },
+          }),
+        ).unwrap(),
       "প্যাটার্ন সেভ হয়েছে",
     );
     if (done) setSelected([]);
@@ -182,12 +181,12 @@ const RosterPlan = () => {
 
   const generateAll = () => {
     if (!window.confirm(`${range.from} থেকে ${range.to} পর্যন্ত (${weeks.length} সপ্তাহ) সব কর্মীর Roster Generate করবেন? Manual বদল অক্ষত থাকবে।`)) return;
-    run(() => api.post("/roster-plans/generate", { from: range.from, to: range.to }), "Generate হয়েছে");
+    run(() => dispatch(runRosterPlanAction({ action: "generate", body: { from: range.from, to: range.to } })).unwrap(), "Generate হয়েছে");
   };
 
   const publishAll = () => {
     if (!window.confirm(`${weeks.length} সপ্তাহের Roster Publish করবেন?`)) return;
-    run(() => api.post("/roster-plans/publish", { from: range.from, to: range.to }), "Published");
+    run(() => dispatch(runRosterPlanAction({ action: "publish", body: { from: range.from, to: range.to } })).unwrap(), "Published");
   };
 
   const openCell = (row, weekIdx) => {
@@ -200,12 +199,17 @@ const RosterPlan = () => {
     const { row, weekIdx } = editCell;
     const ok = await run(
       () =>
-        api.put("/roster-plans/override", {
-          employeeId: row.employee._id,
-          weekStartDate: weeks[weekIdx],
-          shiftId: editShift,
-          scope: editScope,
-        }),
+        dispatch(
+          runRosterPlanAction({
+            action: "override",
+            body: {
+              employeeId: row.employee._id,
+              weekStartDate: weeks[weekIdx],
+              shiftId: editShift,
+              scope: editScope,
+            },
+          }),
+        ).unwrap(),
       "শিফট বদলানো হয়েছে",
     );
     if (ok) setEditCell(null);
@@ -233,7 +237,7 @@ const RosterPlan = () => {
     <div className="space-y-5">
       <div>
         <div className="flex items-center gap-2">
-          <CalendarRange className="text-emerald-600" />
+          <CalendarRange className="text-brand-600" />
           <h1 className="text-2xl font-bold text-gray-800">Roster Plan</h1>
         </div>
         <p className="mt-1 text-sm text-gray-500">
@@ -273,7 +277,7 @@ const RosterPlan = () => {
           <span className="text-xs text-gray-500">
             {weeks.length} সপ্তাহ · Generated {generatedWeeks} · Published {publishedWeeks}
           </span>
-          <button type="button" disabled={busy} onClick={generateAll} className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
+          <button type="button" disabled={busy} onClick={generateAll} className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
             পুরো রেঞ্জ Generate
           </button>
           <button type="button" disabled={busy || !generatedWeeks} onClick={publishAll} className="rounded-lg bg-gray-800 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
@@ -354,7 +358,7 @@ const RosterPlan = () => {
           <label className="mb-2 flex items-center gap-1.5 text-sm">
             <input type="checkbox" checked={alsoGenerate} onChange={(e) => setAlsoGenerate(e.target.checked)} /> সাথে সাথে Roster Generate
           </label>
-          <button type="button" disabled={busy || !selected.length} onClick={savePattern} className="rounded-lg bg-emerald-600 px-5 py-2 text-sm font-semibold text-white disabled:opacity-50">
+          <button type="button" disabled={busy || !selected.length} onClick={savePattern} className="rounded-lg bg-brand-600 px-5 py-2 text-sm font-semibold text-white disabled:opacity-50">
             প্যাটার্ন সেভ
           </button>
         </div>
@@ -449,7 +453,7 @@ const RosterPlan = () => {
             </div>
             <div className="flex justify-end gap-2">
               <button type="button" onClick={() => setEditCell(null)} className="rounded-lg border border-gray-300 px-4 py-2 text-sm">বাতিল</button>
-              <button type="button" disabled={busy} onClick={saveOverride} className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">সেভ</button>
+              <button type="button" disabled={busy} onClick={saveOverride} className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">সেভ</button>
             </div>
           </div>
         </div>

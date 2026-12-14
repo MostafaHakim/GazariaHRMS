@@ -11,7 +11,7 @@ import {
   clearRosterMessage,
 } from "../features/roster/rosterSlice";
 
-import api from "../services/api";
+import { fetchShifts } from "../features/shifts/shiftSlice";
 
 import {
   CalendarDays,
@@ -93,7 +93,7 @@ const shiftStyles = {
 
   "NIGHT-01": {
     label: "Night Shift",
-    color: "bg-indigo-50 text-indigo-700 border-indigo-200",
+    color: "bg-purple-50 text-purple-700 border-purple-300",
     icon: Moon,
   },
 
@@ -124,7 +124,7 @@ const WeeklyRoster = () => {
 
   const [search, setSearch] = useState("");
   const [shiftFilter, setShiftFilter] = useState("ALL");
-  const [shifts, setShifts] = useState([]);
+  const shifts = useSelector((state) => state.shifts.items);
   const [shiftSelections, setShiftSelections] = useState({});
   const [remarks, setRemarks] = useState({});
   const [localError, setLocalError] = useState("");
@@ -132,20 +132,10 @@ const WeeklyRoster = () => {
 
   // Fetch shifts
   useEffect(() => {
-    const loadShifts = async () => {
-      try {
-        const response = await api.get("/shifts");
-
-        setShifts(response.data.shifts || []);
-      } catch (error) {
-        setLocalError(
-          error.response?.data?.message || "Shift List Load Failed",
-        );
-      }
-    };
-
-    loadShifts();
-  }, [activeCompanyId]);
+    dispatch(fetchShifts())
+      .unwrap()
+      .catch((message) => setLocalError(message || "Shift List Load Failed"));
+  }, [dispatch, activeCompanyId]);
 
   // Fetch roster
   const loadRoster = useCallback(() => {
@@ -347,7 +337,7 @@ const WeeklyRoster = () => {
       <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
         <div>
           <div className="flex items-center gap-2">
-            <CalendarDays className="h-6 w-6 text-emerald-600" />
+            <CalendarDays className="h-6 w-6 text-brand-600" />
 
             <h1 className="text-2xl font-bold text-gray-800">Weekly Roster</h1>
           </div>
@@ -370,7 +360,7 @@ const WeeklyRoster = () => {
           <button
             onClick={handleGenerate}
             disabled={generating}
-            className="flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+            className="flex items-center gap-2 rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
           >
             {generating ? (
               <Loader2 size={16} className="animate-spin" />
@@ -414,7 +404,7 @@ const WeeklyRoster = () => {
                 setShiftSelections({});
                 setSearch("");
               }}
-              className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
+              className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
             />
           </div>
 
@@ -454,7 +444,7 @@ const WeeklyRoster = () => {
           title="Night Shift"
           value={nightCount}
           icon={Moon}
-          color="bg-indigo-50 text-indigo-600"
+          color="bg-purple-50 text-purple-700"
         />
 
         <StatCard
@@ -525,14 +515,14 @@ const WeeklyRoster = () => {
               placeholder="Search Employee ID or Name..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full rounded-lg border border-gray-300 py-2.5 pl-10 pr-3 text-sm outline-none focus:border-emerald-500"
+              className="w-full rounded-lg border border-gray-300 py-2.5 pl-10 pr-3 text-sm outline-none focus:border-brand-500"
             />
           </div>
 
           <select
             value={shiftFilter}
             onChange={(e) => setShiftFilter(e.target.value)}
-            className="rounded-lg border border-gray-300 px-3 py-2.5 text-sm outline-none focus:border-emerald-500"
+            className="rounded-lg border border-gray-300 px-3 py-2.5 text-sm outline-none focus:border-brand-500"
           >
             <option value="ALL">All Shifts</option>
             {shifts.map((shift) => (
@@ -635,7 +625,7 @@ const WeeklyRoster = () => {
                           onChange={(e) =>
                             handleShiftChange(employeeObjectId, e.target.value)
                           }
-                          className="min-w-[170px] rounded-lg border border-gray-300 bg-white px-2 py-2 text-xs outline-none focus:border-emerald-500 disabled:bg-gray-100"
+                          className="min-w-[170px] rounded-lg border border-gray-300 bg-white px-2 py-2 text-xs outline-none focus:border-brand-500 disabled:bg-gray-100"
                         >
                           {shifts
                             .map((shift) => (
@@ -679,9 +669,9 @@ const WeeklyRoster = () => {
                                   isFridayOff
                                     ? "border-gray-200 bg-gray-50 text-gray-400"
                                     : isNight
-                                      ? "border-indigo-200 bg-indigo-50 text-indigo-700"
+                                      ? "border-purple-300 bg-purple-50 text-purple-700"
                                       : "border-amber-200 bg-amber-50 text-amber-700"
-                                } ${overridden ? "ring-2 ring-purple-400" : ""}`}
+                                } ${overridden ? "ring-2 ring-sky-500" : ""}`}
                               >
                                 <span className="font-medium">{label}</span>
                                 <span className="font-bold">
@@ -711,7 +701,7 @@ const WeeklyRoster = () => {
                             <button
                               onClick={() => handleSaveShift(entry)}
                               disabled={saving}
-                              className="flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+                              className="flex items-center gap-1 rounded-lg bg-brand-600 px-3 py-2 text-xs font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
                             >
                               <Save size={14} />
                               Save
@@ -786,7 +776,7 @@ const WeeklyRoster = () => {
                     onChange={(e) =>
                       setMidWeek((prev) => ({ ...prev, fromDate: e.target.value }))
                     }
-                    className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-emerald-500"
+                    className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-brand-500"
                   />
                 </div>
 
@@ -802,7 +792,7 @@ const WeeklyRoster = () => {
                     onChange={(e) =>
                       setMidWeek((prev) => ({ ...prev, toDate: e.target.value }))
                     }
-                    className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-emerald-500"
+                    className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-brand-500"
                   />
                 </div>
               </div>
@@ -816,7 +806,7 @@ const WeeklyRoster = () => {
                   onChange={(e) =>
                     setMidWeek((prev) => ({ ...prev, shiftCode: e.target.value }))
                   }
-                  className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm outline-none focus:border-emerald-500"
+                  className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm outline-none focus:border-brand-500"
                 >
                   {shifts.map((shift) => (
                     <option key={shift._id} value={shift.code}>
@@ -837,7 +827,7 @@ const WeeklyRoster = () => {
                     setMidWeek((prev) => ({ ...prev, remarks: e.target.value }))
                   }
                   placeholder="যেমন: রাতের শিফটে লোক কম"
-                  className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-emerald-500"
+                  className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:border-brand-500"
                 />
               </div>
 
@@ -894,7 +884,7 @@ const WeeklyRoster = () => {
             title="General Night"
             time="08:00 PM - 06:00 AM"
             icon={Moon}
-            color="text-indigo-600"
+            color="text-purple-700"
           />
 
           <ShiftRule

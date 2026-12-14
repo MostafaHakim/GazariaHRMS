@@ -1,8 +1,16 @@
 import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { UserMinus, Plus, Search, X, Pencil, Undo2 } from "lucide-react";
-import api from "../services/api";
 import { useAppSelector } from "../hooks/useAppSelector";
+import { useAppDispatch } from "../hooks/useAppDispatch";
+import {
+  fetchRetirements,
+  fetchRetirementEmployee,
+  searchRetirementEmployees,
+  saveRetirement,
+  cancelRetirement,
+  clearRetirementEmployeeResults,
+} from "../features/retirements/retirementSlice";
 
 const TYPES = [
   ["Retirement", "অবসর (Retirement)"],
@@ -28,14 +36,17 @@ const emptyForm = () => ({
 });
 
 const Retirements = () => {
+  const dispatch = useAppDispatch();
   const user = useAppSelector((s) => s.auth.user);
   const canManage = ["ADMIN", "HR"].includes(user?.role);
   const [params, setParams] = useSearchParams();
 
   const [tab, setTab] = useState("SCHEDULED");
-  const [rows, setRows] = useState([]);
+  const rows = useAppSelector((s) => s.retirements.items);
+  const loading = useAppSelector((s) => s.retirements.loading);
+  const empResults = useAppSelector((s) => s.retirements.employeeResults);
+  const saving = useAppSelector((s) => s.retirements.saving);
   const [search, setSearch] = useState("");
-  const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [msg, setMsg] = useState("");
 
@@ -44,28 +55,23 @@ const Retirements = () => {
   const [editing, setEditing] = useState(null); // বিদ্যমান রেকর্ড এডিট হলে সেই কর্মী
   const [employee, setEmployee] = useState(null);
   const [empSearch, setEmpSearch] = useState("");
-  const [empResults, setEmpResults] = useState([]);
   const [form, setForm] = useState(emptyForm());
-  const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState("");
 
   const load = useCallback(async () => {
-    setLoading(true);
     setError("");
     try {
-      const { data } = await api.get("/retirements", {
-        params: { status: tab, ...(search.trim() ? { search: search.trim() } : {}) },
-      });
-      setRows(data.employees || []);
+      await dispatch(
+        fetchRetirements({ status: tab, ...(search.trim() ? { search: search.trim() } : {}) }),
+      ).unwrap();
     } catch (e) {
-      setError(e.response?.data?.message || e.message);
-    } finally {
-      setLoading(false);
+      setError(e);
     }
-  }, [tab, search]);
+  }, [dispatch, tab, search]);
 
   useEffect(() => {
-    load();
+    const t = setTimeout(load, 0);
+    return () => clearTimeout(t);
   }, [load]);
 
   // Employees পেজ থেকে ?employee=<id> দিয়ে এলে ফর্ম খুলে দেওয়া
@@ -74,9 +80,9 @@ const Retirements = () => {
     if (!id || !canManage) return;
     (async () => {
       try {
-        const { data } = await api.get(`/employees/${id}`);
+        const emp = await dispatch(fetchRetirementEmployee(id)).unwrap();
         setEditing(null);
-        setEmployee(data.employee);
+        setEmployee(emp);
         setForm(emptyForm());
         setFormError("");
         setOpen(true);
@@ -86,26 +92,19 @@ const Retirements = () => {
         setParams({}, { replace: true });
       }
     })();
-  }, [params, canManage, setParams]);
+  }, [dispatch, params, canManage, setParams]);
 
   // নতুন এন্ট্রির জন্য কর্মী সার্চ
   useEffect(() => {
     if (!open || editing || employee || empSearch.trim().length < 1) {
-      setEmpResults([]);
-      return;
+      dispatch(clearRetirementEmployeeResults());
+      return undefined;
     }
-    const t = setTimeout(async () => {
-      try {
-        const { data } = await api.get("/employees", {
-          params: { search: empSearch.trim(), status: "Active", limit: 8 },
-        });
-        setEmpResults((data.employees || []).filter((e) => e.retirement?.status !== "SCHEDULED"));
-      } catch {
-        setEmpResults([]);
-      }
+    const t = setTimeout(() => {
+      dispatch(searchRetirementEmployees(empSearch.trim()));
     }, 300);
     return () => clearTimeout(t);
-  }, [empSearch, open, editing, employee]);
+  }, [dispatch, empSearch, open, editing, employee]);
 
   const openNew = () => {
     setEditing(null);
@@ -136,19 +135,20 @@ const Retirements = () => {
     if (!employee) return setFormError("কর্মী বাছুন");
     if (!form.applicationDate) return setFormError("আবেদনের তারিখ দিন");
     if (!form.effectiveDate) return setFormError("ইফেক্টিভ তারিখ দিন");
-    setSaving(true);
     try {
-      const { data } = editing
-        ? await api.put(`/retirements/${editing._id}`, form)
-        : await api.post("/retirements", { employee: employee._id, ...form });
+      const data = await dispatch(
+        saveRetirement(
+          editing
+            ? { id: editing._id, data: form }
+            : { data: { employee: employee._id, ...form } },
+        ),
+      ).unwrap();
       setMsg(data.message);
       setOpen(false);
       setTab(data.employee?.employmentStatus === "Retired" ? "COMPLETED" : "SCHEDULED");
       load();
     } catch (err) {
-      setFormError(err.response?.data?.message || err.message);
-    } finally {
-      setSaving(false);
+      setFormError(err);
     }
   };
 
@@ -161,23 +161,22 @@ const Retirements = () => {
     );
     if (!ok) return;
     try {
-      const { data } = await api.post(`/retirements/${emp._id}/cancel`);
-      setMsg(data.message);
+      setMsg(await dispatch(cancelRetirement(emp._id)).unwrap());
       load();
     } catch (err) {
-      setError(err.response?.data?.message || err.message);
+      setError(err);
     }
   };
 
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
-  const inputCls = "w-full rounded-lg border px-3 py-2 text-sm outline-none focus:border-emerald-500";
+  const inputCls = "w-full rounded-lg border px-3 py-2 text-sm outline-none focus:border-brand-500";
 
   return (
     <div className="space-y-6">
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <div>
           <h1 className="flex items-center gap-2 text-2xl font-bold text-slate-800">
-            <UserMinus className="text-emerald-600" size={26} />
+            <UserMinus className="text-brand-600" size={26} />
             Retirement
           </h1>
           <p className="mt-1 text-sm text-slate-500">
@@ -187,7 +186,7 @@ const Retirements = () => {
         {canManage && (
           <button
             onClick={openNew}
-            className="flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-emerald-700"
+            className="flex items-center gap-2 rounded-lg bg-brand-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-brand-700"
           >
             <Plus size={17} />
             নতুন রিটায়ারমেন্ট
@@ -212,7 +211,7 @@ const Retirements = () => {
             key={k}
             onClick={() => setTab(k)}
             className={`rounded-full border px-4 py-1.5 text-sm font-medium ${
-              tab === k ? "border-emerald-600 bg-emerald-600 text-white" : "bg-white text-slate-700 hover:bg-slate-50"
+              tab === k ? "tab-on border-brand-600 bg-brand-600 text-white" : "bg-white text-slate-700 hover:bg-slate-50"
             }`}
           >
             {label}
@@ -224,7 +223,7 @@ const Retirements = () => {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="ID / নাম / সেকশন"
-            className="rounded-lg border py-2 pl-9 pr-3 text-sm outline-none focus:border-emerald-500"
+            className="rounded-lg border py-2 pl-9 pr-3 text-sm outline-none focus:border-brand-500"
           />
         </div>
       </div>
@@ -326,7 +325,7 @@ const Retirements = () => {
                       <button
                         type="button"
                         key={e._id}
-                        onClick={() => { setEmployee(e); setEmpResults([]); }}
+                        onClick={() => { setEmployee(e); dispatch(clearRetirementEmployeeResults()); }}
                         className="block w-full px-3 py-2 text-left text-sm hover:bg-slate-50"
                       >
                         <strong>{e.employeeId}</strong> — {e.name}
@@ -376,7 +375,7 @@ const Retirements = () => {
               </button>
               <button
                 disabled={saving}
-                className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
+                className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
               >
                 {saving ? "Saving..." : "সংরক্ষণ"}
               </button>

@@ -15,7 +15,6 @@ const pageTitles = {
   "/payroll": "Payroll",
   "/users": "Users & Roles",
   "/group-dashboard": "Group Dashboard",
-  "/expenses": "Expense Management",
   "/payment-history": "Salary Payment History",
   "/audit-logs": "Audit Log",
   "/company-access": "User Company Access",
@@ -44,7 +43,7 @@ const ChangePasswordModal = ({ onClose }) => {
     else setDone(true);
   };
 
-  const inputClass = "w-full rounded-lg border px-3 py-2 text-sm outline-none focus:border-emerald-500";
+  const inputClass = "w-full rounded-lg border px-3 py-2 text-sm outline-none focus:border-brand-500";
 
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4">
@@ -56,7 +55,7 @@ const ChangePasswordModal = ({ onClose }) => {
         {done ? (
           <>
             <p className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700">Password changed. Other devices have been signed out.</p>
-            <button type="button" onClick={onClose} className="w-full rounded-lg bg-emerald-600 py-2 text-sm font-semibold text-white">Close</button>
+            <button type="button" onClick={onClose} className="w-full rounded-lg bg-brand-600 py-2 text-sm font-semibold text-white">Close</button>
           </>
         ) : (
           <>
@@ -67,7 +66,7 @@ const ChangePasswordModal = ({ onClose }) => {
               value={form.newPassword} onChange={(e) => setForm({ ...form, newPassword: e.target.value })} required />
             <input type="password" placeholder="Confirm new password" autoComplete="new-password" className={inputClass}
               value={form.confirm} onChange={(e) => setForm({ ...form, confirm: e.target.value })} required />
-            <button disabled={saving} className="flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-600 py-2 text-sm font-semibold text-white disabled:opacity-60">
+            <button disabled={saving} className="flex w-full items-center justify-center gap-2 rounded-lg bg-brand-600 py-2 text-sm font-semibold text-white disabled:opacity-60">
               {saving && <Loader2 size={15} className="animate-spin" />} Update password
             </button>
           </>
@@ -103,20 +102,24 @@ const Topbar = ({ onMenuClick }) => {
   };
 
   return (
-    <header className="sticky top-0 z-30 flex h-20 items-center justify-between border-b bg-white px-4 sm:px-6 lg:px-8">
+    <header className="sticky top-0 z-30 flex app-topbar h-16 items-center justify-between border-b bg-white px-3 sm:px-4 print:hidden">
       <div className="flex items-center gap-3">
         <button
           type="button"
           onClick={onMenuClick}
-          className="rounded-lg border p-2 text-slate-600 hover:bg-slate-50 lg:hidden"
-          aria-label="Open menu"
+          className="rounded-lg border p-2 text-slate-600 hover:bg-slate-50"
+          aria-label="Toggle menu"
         >
           <Menu size={21} />
         </button>
 
+        <div className="hidden w-52 md:block">
+          <p className="text-xl font-bold text-brand-700">GAZARIA</p>
+          <p className="text-[11px] text-slate-500">HR Management</p>
+        </div>
+
         <div>
-          <h2 className="text-lg font-bold text-slate-800 sm:text-xl">{title}</h2>
-          <p className="hidden text-xs text-slate-400 sm:block">Gazaria HR Management System</p>
+          <h2 className="text-lg font-bold text-brand-700">{title}</h2>
         </div>
       </div>
 
@@ -126,7 +129,7 @@ const Topbar = ({ onMenuClick }) => {
           <select id="active-company" value={activeCompanyId}
             disabled={companiesLoading || companies.length === 0}
             onChange={(e) => dispatch(setActiveCompany(e.target.value))}
-            className="w-full rounded-lg border border-slate-200 bg-white px-2 py-2 text-xs font-semibold text-slate-700 outline-none focus:border-emerald-500 sm:px-3 sm:text-sm"
+            className="w-full rounded-lg border border-slate-200 bg-white px-2 py-2 text-xs font-semibold text-slate-700 outline-none focus:border-brand-500 sm:px-3 sm:text-sm"
             title="Select company">
             {companies.length === 0 && <option value="">No company available</option>}
             {companies.map((company) => <option key={company._id} value={company._id}>{company.name}</option>)}
@@ -134,7 +137,7 @@ const Topbar = ({ onMenuClick }) => {
         </div>
         {user?.role === "ADMIN" && (
           <button type="button" onClick={() => navigate("/companies")}
-            className="rounded-lg border border-emerald-600 p-2 text-emerald-700 hover:bg-emerald-50"
+            className="rounded-lg border border-brand-600 p-2 text-brand-700 hover:bg-brand-50"
             aria-label="Add company" title="নতুন কোম্পানি যোগ করুন">
             <Plus size={18} />
           </button>
@@ -150,7 +153,7 @@ const Topbar = ({ onMenuClick }) => {
 
         <div className="relative border-l pl-3 sm:pl-4" ref={menuRef}>
           <button type="button" onClick={() => setMenuOpen((v) => !v)} className="flex items-center gap-2 rounded-lg p-1 hover:bg-slate-50">
-            <UserCircle size={34} className="text-emerald-700" />
+            <UserCircle size={34} className="text-brand-700" />
             <div className="hidden text-left sm:block">
               <p className="text-sm font-semibold text-slate-800">{user?.name}</p>
               <p className="text-xs text-slate-400">{ROLE_LABEL[user?.role] || user?.role}</p>

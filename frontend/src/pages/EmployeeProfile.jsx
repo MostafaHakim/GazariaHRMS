@@ -1,11 +1,12 @@
 import { useEffect, useState, useCallback } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ArrowLeft, Loader2, TrendingUp, Wallet, CalendarDays, Fingerprint, Plus } from "lucide-react";
-import api from "../services/api";
 import { useAppSelector } from "../hooks/useAppSelector";
+import { useAppDispatch } from "../hooks/useAppDispatch";
+import { fetchEmployeeProfile, addIncrement } from "../features/employeeProfile/employeeProfileSlice";
 import MachinePanel from "../components/employees/MachinePanel";
 
-const errText = (e) => e?.response?.data?.message || e?.message || "কিছু একটা ভুল হয়েছে";
+const errText = (e) => (typeof e === "string" ? e : null) || e?.response?.data?.message || e?.message || "কিছু একটা ভুল হয়েছে";
 const money = (n) => Number(n || 0).toLocaleString("en-IN", { maximumFractionDigits: 2 });
 const fmtDate = (d) =>
   d ? new Date(d).toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric", timeZone: "UTC" }) : "-";
@@ -37,30 +38,28 @@ function EmployeeProfile() {
   const user = useAppSelector((s) => s.auth?.user);
   const canManage = ["ADMIN", "HR"].includes(user?.role);
 
-  const [data, setData] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const dispatch = useAppDispatch();
+  const data = useAppSelector((s) => s.employeeProfile.profile);
+  const loading = useAppSelector((s) => s.employeeProfile.loading);
+  const saving = useAppSelector((s) => s.employeeProfile.saving);
   const [error, setError] = useState("");
 
   const [showForm, setShowForm] = useState(false);
-  const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState("");
   const [form, setForm] = useState({ effectiveDate: "", newGross: "", newBasic: "", note: "" });
 
   const load = useCallback(async () => {
-    setLoading(true);
     setError("");
     try {
-      const res = await api.get(`/employees/${id}/profile`);
-      setData(res.data);
+      await dispatch(fetchEmployeeProfile(id)).unwrap();
     } catch (e) {
       setError(errText(e));
-    } finally {
-      setLoading(false);
     }
-  }, [id]);
+  }, [dispatch, id]);
 
   useEffect(() => {
-    load();
+    const t = setTimeout(load, 0);
+    return () => clearTimeout(t);
   }, [load]);
 
   const openForm = () => {
@@ -76,16 +75,13 @@ function EmployeeProfile() {
 
   const saveIncrement = async (e) => {
     e.preventDefault();
-    setSaving(true);
     setFormError("");
     try {
-      await api.post(`/employees/${id}/increments`, form);
+      await dispatch(addIncrement({ id, form })).unwrap();
       setShowForm(false);
       await load();
     } catch (err) {
       setFormError(errText(err));
-    } finally {
-      setSaving(false);
     }
   };
 
@@ -241,7 +237,7 @@ function EmployeeProfile() {
                     <td className="p-3 font-medium">{money(r.newGross)}</td>
                     <td className="p-3">{money(r.previousBasic)}</td>
                     <td className="p-3 font-medium">{money(r.newBasic)}</td>
-                    <td className={`p-3 font-semibold ${r.incrementAmount >= 0 ? "text-emerald-600" : "text-red-600"}`}>
+                    <td className={`p-3 font-semibold ${r.incrementAmount >= 0 ? "text-brand-600" : "text-red-600"}`}>
                       {r.incrementAmount >= 0 ? "+" : ""}{money(r.incrementAmount)}
                       {r.incrementPercent ? ` (${r.incrementPercent}%)` : ""}
                     </td>
@@ -282,7 +278,7 @@ function EmployeeProfile() {
                     <td className="p-3">{m.present}</td>
                     <td className="p-3">{m.payableDays}</td>
                     <td className="p-3">৳ {money(m.netPayable)}</td>
-                    <td className="p-3 font-semibold text-emerald-700">
+                    <td className="p-3 font-semibold text-brand-700">
                       {m.paidAmount > 0 ? `৳ ${money(m.paidAmount)}` : <span className="font-normal text-slate-400">-</span>}
                     </td>
                     <td className="p-3">

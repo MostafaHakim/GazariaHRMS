@@ -109,7 +109,7 @@ const Designations = () => {
         <button
           onClick={openAddModal}
           disabled={!activeCompanyId || departments.length === 0}
-          className="flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2.5 text-white disabled:opacity-50"
+          className="flex items-center gap-2 rounded-lg bg-brand-600 px-4 py-2.5 text-white disabled:opacity-50"
         >
           <Plus size={18} />
           Add Designation
@@ -288,7 +288,7 @@ const Designations = () => {
 
                 <button
                   type="submit"
-                  className="rounded-lg bg-emerald-600 px-5 py-2 text-white"
+                  className="rounded-lg bg-brand-600 px-5 py-2 text-white"
                 >
                   {editId ? "Update" : "Save"}
                 </button>

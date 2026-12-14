@@ -12,8 +12,17 @@ import {
   Loader2,
 } from "lucide-react";
 
-import api from "../services/api";
 import { useAppSelector } from "../hooks/useAppSelector";
+import { useAppDispatch } from "../hooks/useAppDispatch";
+import {
+  fetchLeaves,
+  fetchLeaveSections,
+  searchLeaveEmployees,
+  createLeave,
+  updateLeaveStatus,
+  deleteLeave,
+  clearEmployeeResults,
+} from "../features/leaves/leaveSlice";
 
 const LEAVE_TYPES = {
   CASUAL: "Casual (নৈমিত্তিক)",
@@ -61,11 +70,14 @@ const emptyForm = () => ({
 
 const Leaves = () => {
   const activeCompanyId = useAppSelector((s) => s.company.activeCompanyId);
-  const [leaves, setLeaves] = useState([]);
-  const [summary, setSummary] = useState({});
-  const [pagination, setPagination] = useState({ page: 1, totalPages: 1 });
-  const [sections, setSections] = useState([]);
-  const [loading, setLoading] = useState(false);
+  const dispatch = useAppDispatch();
+  const leaves = useAppSelector((s) => s.leaves.items);
+  const summary = useAppSelector((s) => s.leaves.summary);
+  const pagination = useAppSelector((s) => s.leaves.pagination);
+  const sections = useAppSelector((s) => s.leaves.sections);
+  const loading = useAppSelector((s) => s.leaves.loading);
+  const empResults = useAppSelector((s) => s.leaves.employeeResults);
+  const saving = useAppSelector((s) => s.leaves.saving);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
 
@@ -80,17 +92,14 @@ const Leaves = () => {
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState(emptyForm());
   const [empSearch, setEmpSearch] = useState("");
-  const [empResults, setEmpResults] = useState([]);
-  const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState("");
 
   const loadLeaves = useCallback(
     async (pageNo = page) => {
-      setLoading(true);
       setError("");
       try {
-        const res = await api.get("/leaves", {
-          params: {
+        await dispatch(
+          fetchLeaves({
             page: pageNo,
             limit: 50,
             ...(month ? { month } : {}),
@@ -98,15 +107,10 @@ const Leaves = () => {
             ...(leaveType ? { leaveType } : {}),
             ...(section ? { section } : {}),
             ...(search.trim() ? { employeeId: search.trim() } : {}),
-          },
-        });
-        setLeaves(res.data.data || []);
-        setSummary(res.data.summary || {});
-        setPagination(res.data.pagination || { page: 1, totalPages: 1 });
+          }),
+        ).unwrap();
       } catch (err) {
-        setError(err.response?.data?.message || "Leave list load failed");
-      } finally {
-        setLoading(false);
+        setError(err || "Leave list load failed");
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -114,41 +118,32 @@ const Leaves = () => {
   );
 
   useEffect(() => {
-    loadLeaves(page);
+    const t = setTimeout(() => loadLeaves(page), 0);
+    return () => clearTimeout(t);
   }, [loadLeaves, page]);
 
   useEffect(() => {
-    api
-      .get("/employees", { params: { limit: 1 } })
-      .then((res) => setSections(res.data.sections || []))
-      .catch(() => {});
-  }, [activeCompanyId]);
+    dispatch(fetchLeaveSections());
+  }, [dispatch, activeCompanyId]);
 
   // কর্মী খোঁজা (modal)
   useEffect(() => {
     if (!showForm || empSearch.trim().length < 1) {
-      setEmpResults([]);
+      dispatch(clearEmployeeResults());
       return undefined;
     }
 
-    const timer = setTimeout(async () => {
-      try {
-        const res = await api.get("/employees", {
-          params: { search: empSearch.trim(), status: "Active", limit: 8 },
-        });
-        setEmpResults(res.data.employees || []);
-      } catch {
-        setEmpResults([]);
-      }
+    const timer = setTimeout(() => {
+      dispatch(searchLeaveEmployees(empSearch.trim()));
     }, 300);
 
     return () => clearTimeout(timer);
-  }, [empSearch, showForm, activeCompanyId]);
+  }, [dispatch, empSearch, showForm, activeCompanyId]);
 
   const openForm = () => {
     setForm(emptyForm());
     setEmpSearch("");
-    setEmpResults([]);
+    dispatch(clearEmployeeResults());
     setFormError("");
     setShowForm(true);
   };
@@ -160,25 +155,24 @@ const Leaves = () => {
       return;
     }
 
-    setSaving(true);
     setFormError("");
     try {
-      const res = await api.post("/leaves", {
-        employee: form.employee._id,
-        leaveType: form.leaveType,
-        fromDate: form.fromDate,
-        toDate: form.toDate,
-        reason: form.reason,
-        status: form.status,
-      });
+      const text = await dispatch(
+        createLeave({
+          employee: form.employee._id,
+          leaveType: form.leaveType,
+          fromDate: form.fromDate,
+          toDate: form.toDate,
+          reason: form.reason,
+          status: form.status,
+        }),
+      ).unwrap();
       setShowForm(false);
-      setMessage(res.data.message || "ছুটি সংরক্ষণ হয়েছে");
+      setMessage(text);
       setPage(1);
       loadLeaves(1);
     } catch (err) {
-      setFormError(err.response?.data?.message || "ছুটি সংরক্ষণ করা যায়নি");
-    } finally {
-      setSaving(false);
+      setFormError(err || "ছুটি সংরক্ষণ করা যায়নি");
     }
   };
 
@@ -186,11 +180,11 @@ const Leaves = () => {
     setMessage("");
     setError("");
     try {
-      await api.patch(`/leaves/${leave._id}/status`, { status: newStatus });
+      await dispatch(updateLeaveStatus({ id: leave._id, status: newStatus })).unwrap();
       setMessage(`${leave.employeeName} এর ছুটি ${newStatus} করা হয়েছে`);
-      loadLeaves(page);
+      loadLeaves(page); // summary কাউন্ট নতুন করে আনতে
     } catch (err) {
-      setError(err.response?.data?.message || "Status update failed");
+      setError(err || "Status update failed");
     }
   };
 
@@ -201,16 +195,16 @@ const Leaves = () => {
     setMessage("");
     setError("");
     try {
-      await api.delete(`/leaves/${leave._id}`);
+      await dispatch(deleteLeave(leave._id)).unwrap();
       setMessage("ছুটির রেকর্ড মুছে ফেলা হয়েছে");
       loadLeaves(page);
     } catch (err) {
-      setError(err.response?.data?.message || "Delete failed");
+      setError(err || "Delete failed");
     }
   };
 
   const inputClass =
-    "w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100";
+    "w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100";
 
   return (
     <div className="space-y-6">
@@ -218,7 +212,7 @@ const Leaves = () => {
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
           <div className="flex items-center gap-2">
-            <CalendarOff className="text-emerald-600" size={25} />
+            <CalendarOff className="text-brand-600" size={25} />
             <h1 className="text-2xl font-bold text-gray-800">
               Worker Leave Management
             </h1>
@@ -240,7 +234,7 @@ const Leaves = () => {
           </button>
           <button
             onClick={openForm}
-            className="flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700"
+            className="flex items-center gap-2 rounded-lg bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-700"
           >
             <Plus size={16} />
             Add Leave
@@ -541,7 +535,7 @@ const Leaves = () => {
                             key={emp._id}
                             onClick={() => {
                               setForm((f) => ({ ...f, employee: emp }));
-                              setEmpResults([]);
+                              dispatch(clearEmployeeResults());
                             }}
                             className="flex w-full items-center justify-between px-3 py-2 text-left text-sm hover:bg-gray-50"
                           >
@@ -642,7 +636,7 @@ const Leaves = () => {
               <button
                 type="submit"
                 disabled={saving}
-                className="flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+                className="flex items-center gap-2 rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-50"
               >
                 {saving && <Loader2 size={15} className="animate-spin" />}
                 সংরক্ষণ করুন

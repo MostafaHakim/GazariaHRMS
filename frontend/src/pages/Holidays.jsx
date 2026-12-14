@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { Plus, Trash2, Calendar, X, RefreshCw } from "lucide-react";
-import api from "../services/api";
 import { useAppDispatch } from "../hooks/useAppDispatch";
 import { useAppSelector } from "../hooks/useAppSelector";
 import { fetchDepartments } from "../features/departments/departmentSlice";
+import { fetchHolidays, createHoliday, deleteHoliday } from "../features/holidays/holidaySlice";
 
 const emptyForm = {
   date: "",
@@ -24,34 +24,26 @@ const Holidays = () => {
   const departments = useAppSelector((s) => s.departments.departments) || [];
   const activeCompanyId = useAppSelector((s) => s.company.activeCompanyId);
 
-  const [holidays, setHolidays] = useState([]);
-  const [loading, setLoading] = useState(false);
+  const holidays = useAppSelector((s) => s.holidays.items);
+  const loading = useAppSelector((s) => s.holidays.loading);
+  const saving = useAppSelector((s) => s.holidays.saving);
   const [modalOpen, setModalOpen] = useState(false);
   const [form, setForm] = useState(emptyForm);
-  const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [year, setYear] = useState(new Date().getFullYear());
 
-  const load = async () => {
-    setLoading(true);
-    setError("");
-    try {
-      const res = await api.get("/holidays", { params: { year } });
-      setHolidays(res.data.holidays || []);
-    } catch (err) {
-      setError(err.response?.data?.message || err.message);
-    } finally {
-      setLoading(false);
-    }
-  };
+  const load = () => dispatch(fetchHolidays(year));
 
   useEffect(() => {
     dispatch(fetchDepartments({ status: "active" }));
   }, [dispatch, activeCompanyId]);
 
   useEffect(() => {
-    load();
-  }, [year, activeCompanyId]);
+    dispatch(fetchHolidays(year))
+      .unwrap()
+      .then(() => setError(""))
+      .catch((message) => setError(message));
+  }, [dispatch, year, activeCompanyId]);
 
   const openCreate = () => {
     setForm(emptyForm);
@@ -60,26 +52,22 @@ const Holidays = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setSaving(true);
     setError("");
     try {
-      await api.post("/holidays", form);
+      await dispatch(createHoliday(form)).unwrap();
       setModalOpen(false);
       load();
     } catch (err) {
-      setError(err.response?.data?.message || "Failed to save");
-    } finally {
-      setSaving(false);
+      setError(err || "Failed to save");
     }
   };
 
   const handleDelete = async (id) => {
     if (!window.confirm("Delete this holiday?")) return;
     try {
-      await api.delete(`/holidays/${id}`);
-      load();
+      await dispatch(deleteHoliday(id)).unwrap();
     } catch (err) {
-      alert(err.response?.data?.message || "Delete failed");
+      alert(err || "Delete failed");
     }
   };
 
@@ -111,7 +99,7 @@ const Holidays = () => {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-slate-800 flex items-center gap-2">
-            <Calendar className="text-emerald-600" size={26} />
+            <Calendar className="text-brand-600" size={26} />
             Holidays
           </h1>
           <p className="mt-1 text-sm text-slate-500">
@@ -141,7 +129,7 @@ const Holidays = () => {
           </button>
           <button
             onClick={openCreate}
-            className="flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700"
+            className="flex items-center gap-2 rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700"
           >
             <Plus size={18} />
             Add Holiday
@@ -213,7 +201,7 @@ const Holidays = () => {
                   <td className="p-3">{h.otIfWorked ? "Yes" : "No"}</td>
                   <td className="p-3">
                     {h.isActive ? (
-                      <span className="text-emerald-600">Active</span>
+                      <span className="text-brand-600">Active</span>
                     ) : (
                       <span className="text-slate-400">Inactive</span>
                     )}
@@ -359,7 +347,7 @@ const Holidays = () => {
                 <button
                   type="submit"
                   disabled={saving}
-                  className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+                  className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
                 >
                   {saving ? "Saving..." : "Save Holiday"}
                 </button>

@@ -6,10 +6,10 @@ import {
 
 import { useAppDispatch } from "../hooks/useAppDispatch";
 import { useAppSelector } from "../hooks/useAppSelector";
-import api from "../services/api";
 import {
   fetchPayroll, generatePayroll, updatePayrollLine, finalizePayroll,
   markPayrollPaid, reopenPayroll, deletePayroll, clearPayrollNotice,
+  fetchGroupPayroll, exportPayroll, clearGroupReport,
 } from "../features/payroll/payrollSlice";
 
 const currentMonth = () =>
@@ -136,7 +136,7 @@ const EditCellInner = ({ value, onSave, disabled, manual, type = "number", width
         if (e.key === "Enter") ref.current?.blur();
         if (e.key === "Escape") { setDraft(String(value ?? "")); ref.current?.blur(); }
       }}
-      className={`${width} ${align} rounded border px-1 py-0.5 text-xs outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 ${
+      className={`${width} ${align} rounded border px-1 py-0.5 text-xs outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500 ${
         manual ? "border-amber-300 bg-amber-50 font-semibold text-amber-800" : "border-slate-200 bg-white"
       }`}
     />
@@ -156,8 +156,8 @@ const Payroll = () => {
   const [search, setSearch] = useState("");
   const [reviewOnly, setReviewOnly] = useState(false);
   const [busy, setBusy] = useState(""); // কোন এক্সপোর্ট চলছে তার কী
-  const [groupReport, setGroupReport] = useState(null);
-  const [groupLoading, setGroupLoading] = useState(false);
+  const groupReport = useAppSelector((s) => s.payroll.groupReport);
+  const groupLoading = useAppSelector((s) => s.payroll.groupLoading);
 
   const isAdmin = user?.role === "ADMIN";
   const canWrite = user?.role === "ADMIN" || user?.role === "HR";
@@ -210,13 +210,9 @@ const Payroll = () => {
 
   const handleGroupReport = async () => {
     try {
-      setGroupLoading(true);
-      const { data } = await api.get("/payroll/group-summary", { params: { month } });
-      setGroupReport(data);
+      await dispatch(fetchGroupPayroll(month)).unwrap();
     } catch (err) {
-      window.alert(err.response?.data?.message || "Group report could not be loaded");
-    } finally {
-      setGroupLoading(false);
+      window.alert(err || "Group report could not be loaded");
     }
   };
 
@@ -224,22 +220,14 @@ const Payroll = () => {
   const download = async (key, params, fallbackName) => {
     try {
       setBusy(key);
-      const res = await api.get("/payroll/export", {
-        params: { month, ...(section ? { sections: section } : {}), ...params },
-        responseType: "blob",
-      });
-      const cd = res.headers["content-disposition"] || "";
-      const name = /filename="?([^"]+)"?/.exec(cd)?.[1] || fallbackName;
-      const url = URL.createObjectURL(res.data);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = name;
-      a.click();
-      URL.revokeObjectURL(url);
+      await dispatch(
+        exportPayroll({
+          params: { month, ...(section ? { sections: section } : {}), ...params },
+          fallbackName,
+        }),
+      ).unwrap();
     } catch (err) {
-      let msg = "Export failed";
-      try { msg = JSON.parse(await err.response.data.text()).message || msg; } catch { /* ignore */ }
-      window.alert(msg);
+      window.alert(err || "Export failed");
     } finally {
       setBusy("");
     }
@@ -317,7 +305,7 @@ const Payroll = () => {
     <div className="flex items-center gap-1.5">
       <button onClick={onExcel} disabled={disabled || !!busy}
         className="flex items-center gap-1.5 rounded-lg border bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50">
-        {busy === id ? <Loader2 size={14} className="animate-spin" /> : <FileSpreadsheet size={14} className="text-emerald-600" />} Excel
+        {busy === id ? <Loader2 size={14} className="animate-spin" /> : <FileSpreadsheet size={14} className="text-brand-600" />} Excel
       </button>
       <button onClick={onPrint} disabled={disabled}
         className="flex items-center gap-1.5 rounded-lg border bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50">
@@ -350,7 +338,7 @@ const Payroll = () => {
           <div className="max-h-[85vh] w-full max-w-4xl overflow-auto rounded-xl bg-white p-5 shadow-xl">
             <div className="mb-4 flex items-center justify-between gap-3">
               <div><h2 className="text-lg font-bold text-slate-800">Group Payroll Summary — {groupReport.month}</h2><p className="text-xs text-slate-500">Read-only consolidated view for all active companies</p></div>
-              <button onClick={() => setGroupReport(null)} className="rounded-lg border px-3 py-1.5 text-sm">Close</button>
+              <button onClick={() => dispatch(clearGroupReport())} className="rounded-lg border px-3 py-1.5 text-sm">Close</button>
             </div>
             <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
               {[ ["Employees", groupReport.totals.headcount], ["Basic Salary", money(groupReport.totals.basicSalary)], ["OT Amount", money(groupReport.totals.otAmount)], ["Net Payable", money(groupReport.totals.netPayable)] ].map(([label, value]) => <div key={label} className="rounded-lg border bg-slate-50 p-3"><p className="text-xs text-slate-500">{label}</p><p className="font-bold text-slate-800">{value}</p></div>)}
@@ -388,7 +376,7 @@ const Payroll = () => {
           />
           {canWrite && (!run || run.status === "DRAFT") && (
             <button onClick={handleGenerate} disabled={working}
-              className="flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60">
+              className="flex items-center gap-2 rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700 disabled:opacity-60">
               {working ? <Loader2 size={16} className="animate-spin" /> : <RefreshCw size={16} />}
               {run ? "Regenerate" : "Generate Payroll"}
             </button>
@@ -396,7 +384,7 @@ const Payroll = () => {
           {run && (
             <button onClick={handleExport} disabled={!!busy}
               className="flex items-center gap-2 rounded-lg border bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60">
-              {busy === "all" ? <Loader2 size={16} className="animate-spin" /> : <FileSpreadsheet size={16} className="text-emerald-600" />}
+              {busy === "all" ? <Loader2 size={16} className="animate-spin" /> : <FileSpreadsheet size={16} className="text-brand-600" />}
               {section ? `Export All (${section})` : "Export All"}
             </button>
           )}
@@ -415,7 +403,7 @@ const Payroll = () => {
           {isAdmin && run?.status === "FINALIZED" && (
             <>
               <button onClick={confirmThen("Mark this payroll as PAID?", markPayrollPaid)} disabled={working}
-                className="flex items-center gap-2 rounded-lg bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-800">
+                className="flex items-center gap-2 rounded-lg bg-brand-700 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-800">
                 <CheckCircle2 size={16} /> Mark Paid
               </button>
               <button onClick={confirmThen("Reopen as DRAFT for editing?", reopenPayroll)} disabled={working}
@@ -489,7 +477,7 @@ const Payroll = () => {
           <div className="flex flex-wrap items-center gap-1 border-b">
             {[["sheet", "Payroll Sheet"], ["dept", "Section Summary"], ["pay", "Payment List"]].map(([k, label]) => (
               <button key={k} onClick={() => setTab(k)}
-                className={`border-b-2 px-4 py-2 text-sm font-medium ${tab === k ? "border-emerald-600 text-emerald-700" : "border-transparent text-slate-500 hover:text-slate-700"}`}>
+                className={`border-b-2 px-4 py-2 text-sm font-medium ${tab === k ? "border-brand-600 text-brand-700" : "border-transparent text-slate-500 hover:text-slate-700"}`}>
                 {label}
               </button>
             ))}
@@ -510,7 +498,7 @@ const Payroll = () => {
                 <div className="relative">
                   <Search size={15} className="absolute left-3 top-2.5 text-slate-400" />
                   <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search ID or name"
-                    className="w-56 rounded-lg border py-2 pl-9 pr-3 text-sm outline-none focus:border-emerald-500" />
+                    className="w-56 rounded-lg border py-2 pl-9 pr-3 text-sm outline-none focus:border-brand-500" />
                 </div>
                 <label className="flex items-center gap-2 text-sm text-slate-600">
                   <input type="checkbox" checked={reviewOnly} onChange={(e) => setReviewOnly(e.target.checked)} /> Needs review
@@ -677,7 +665,7 @@ const Payroll = () => {
                     <div className="flex items-center justify-between border-b px-4 py-3">
                       <h3 className="font-semibold text-slate-800">{m === "Bkash" ? "bKash" : m} <span className="text-xs font-normal text-slate-500">({list.length})</span></h3>
                       <div className="flex items-center gap-3">
-                        <span className="text-sm font-bold text-emerald-700">৳ {money(sum)}</span>
+                        <span className="text-sm font-bold text-brand-700">৳ {money(sum)}</span>
                         {actionBtns({
                           id: `pay-${m}`,
                           disabled: payableOf(m).length === 0,

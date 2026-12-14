@@ -1,7 +1,13 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { CalendarCheck, Plus, Trash2, X } from "lucide-react";
-import api from "../services/api";
 import { useAppSelector } from "../hooks/useAppSelector";
+import { useAppDispatch } from "../hooks/useAppDispatch";
+import { fetchShifts } from "../features/shifts/shiftSlice";
+import {
+  fetchWorkingDays,
+  createWorkingDay,
+  deleteWorkingDay,
+} from "../features/workingDays/workingDaySlice";
 
 const fmt = (d) =>
   d
@@ -19,39 +25,32 @@ const isFriday = (s) => s && new Date(`${s}T00:00:00Z`).getUTCDay() === 5;
 const emptyForm = () => ({ date: "", name: "", shifts: [], offDate: "", offName: "", remarks: "" });
 
 const WorkingDays = () => {
+  const dispatch = useAppDispatch();
   const user = useAppSelector((s) => s.auth.user);
   const activeCompanyId = useAppSelector((s) => s.company.activeCompanyId);
   const canManage = ["ADMIN", "HR"].includes(user?.role);
 
   const [year, setYear] = useState(new Date().getFullYear());
-  const [rows, setRows] = useState([]);
-  const [shifts, setShifts] = useState([]);
+  const rows = useAppSelector((s) => s.workingDays.items);
+  const saving = useAppSelector((s) => s.workingDays.saving);
+  const allShifts = useAppSelector((s) => s.shifts.items);
+  const shifts = useMemo(() => allShifts.filter((x) => x.isActive !== false), [allShifts]);
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState(emptyForm());
-  const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [msg, setMsg] = useState("");
 
-  const load = async () => {
-    try {
-      const { data } = await api.get("/working-days", { params: { year } });
-      setRows(data.workingDays || []);
-    } catch (e) {
-      setError(e.response?.data?.message || e.message);
-    }
-  };
+  const load = () => dispatch(fetchWorkingDays(year));
 
   useEffect(() => {
-    load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [year, activeCompanyId]);
+    dispatch(fetchWorkingDays(year))
+      .unwrap()
+      .catch((message) => setError(message));
+  }, [dispatch, year, activeCompanyId]);
 
   useEffect(() => {
-    api
-      .get("/shifts")
-      .then(({ data }) => setShifts((data.shifts || []).filter((s) => s.isActive !== false)))
-      .catch(() => setShifts([]));
-  }, [activeCompanyId]);
+    dispatch(fetchShifts());
+  }, [dispatch, activeCompanyId]);
 
   const toggleShift = (id) =>
     setForm((f) => ({
@@ -64,9 +63,8 @@ const WorkingDays = () => {
     setError("");
     if (!isFriday(form.date)) return setError("তারিখটি শুক্রবার হতে হবে");
     if (form.offDate && form.offDate === form.date) return setError("বদলি ছুটির তারিখ আলাদা হতে হবে");
-    setSaving(true);
     try {
-      const { data } = await api.post("/working-days", form);
+      const data = await dispatch(createWorkingDay(form)).unwrap();
       setMsg(
         data.message +
           (data.recalculated?.length ? ` — হাজিরা আবার হিসাব হয়েছে: ${data.recalculated.join(", ")}` : ""),
@@ -75,31 +73,28 @@ const WorkingDays = () => {
       setForm(emptyForm());
       load();
     } catch (err) {
-      setError(err.response?.data?.message || err.message);
-    } finally {
-      setSaving(false);
+      setError(err);
     }
   };
 
   const remove = async (row) => {
     if (!window.confirm(`${fmt(row.date)} — কর্মদিবস ঘোষণা বাতিল করবেন? শুক্রবার আবার সাপ্তাহিক ছুটি হবে।`)) return;
     try {
-      const { data } = await api.delete(`/working-days/${row._id}`);
-      setMsg(data.message + " (বদলি ছুটি Holidays পেজ থেকে আলাদা মুছতে হবে)");
-      load();
+      const { message } = await dispatch(deleteWorkingDay(row._id)).unwrap();
+      setMsg(message + " (বদলি ছুটি Holidays পেজ থেকে আলাদা মুছতে হবে)");
     } catch (err) {
-      setError(err.response?.data?.message || err.message);
+      setError(err);
     }
   };
 
-  const inputCls = "w-full rounded-lg border px-3 py-2 text-sm outline-none focus:border-emerald-500";
+  const inputCls = "w-full rounded-lg border px-3 py-2 text-sm outline-none focus:border-brand-500";
 
   return (
     <div className="space-y-6">
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <div>
           <h1 className="flex items-center gap-2 text-2xl font-bold text-slate-800">
-            <CalendarCheck className="text-emerald-600" size={26} />
+            <CalendarCheck className="text-brand-600" size={26} />
             Friday Working Days
           </h1>
           <p className="mt-1 text-sm text-slate-500">
@@ -120,7 +115,7 @@ const WorkingDays = () => {
                 setError("");
                 setOpen(true);
               }}
-              className="flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-emerald-700"
+              className="flex items-center gap-2 rounded-lg bg-brand-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-brand-700"
             >
               <Plus size={17} /> নতুন ঘোষণা
             </button>
@@ -200,7 +195,7 @@ const WorkingDays = () => {
                     key={s._id}
                     className={`cursor-pointer rounded-full border px-3 py-1.5 text-sm ${
                       form.shifts.includes(s._id)
-                        ? "border-emerald-600 bg-emerald-600 text-white"
+                        ? "tab-on border-brand-600 bg-brand-600 text-white"
                         : "bg-white text-slate-700"
                     }`}
                   >
@@ -254,7 +249,7 @@ const WorkingDays = () => {
               </button>
               <button
                 disabled={saving}
-                className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
+                className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
               >
                 {saving ? "Saving..." : "সংরক্ষণ"}
               </button>

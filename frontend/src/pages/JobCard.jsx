@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { FileText, Search, Printer, Download } from "lucide-react";
 import { useReactToPrint } from "react-to-print";
-import api from "../services/api";
 import { useAppSelector } from "../hooks/useAppSelector";
+import { useAppDispatch } from "../hooks/useAppDispatch";
+import { fetchJobCard, fetchSectionJobCards, fetchEmployeeSections } from "../features/reports/reportSlice";
 import JobCardSheet from "../components/dailyAttendance/JobCardSheet";
 import {
   formatDate,
@@ -80,12 +81,13 @@ const JobCard = () => {
     now.getMonth() + 1,
   ).padStart(2, "0")}`;
 
+  const dispatch = useAppDispatch();
   const { activeCompanyId } = useAppSelector((state) => state.company);
+  const sections = useAppSelector((state) => state.reports.sections);
 
   const [mode, setMode] = useState("single"); // "single" | "section"
   const [employeeId, setEmployeeId] = useState("");
   const [section, setSection] = useState("");
-  const [sections, setSections] = useState([]);
   const [month, setMonth] = useState(defaultMonth);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -97,19 +99,8 @@ const JobCard = () => {
   // Section ড্রপডাউনের তালিকা (কোম্পানি বদলালে আবার লোড)
   useEffect(() => {
     if (!activeCompanyId) return;
-    let cancelled = false;
-    api
-      .get("/employees", { params: { limit: 1 } })
-      .then((res) => {
-        if (!cancelled) setSections(res.data.sections || []);
-      })
-      .catch(() => {
-        if (!cancelled) setSections([]);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [activeCompanyId]);
+    dispatch(fetchEmployeeSections());
+  }, [dispatch, activeCompanyId]);
 
   // মোড/কোম্পানি বদলালে আগের রেজাল্ট মুছে ফেলা
   useEffect(() => {
@@ -134,10 +125,9 @@ const JobCard = () => {
     setLoading(true);
     try {
       if (mode === "single") {
-        const res = await api.get("/daily-attendance/job-card", {
-          params: { employeeId: employeeId.trim().toUpperCase(), month },
-        });
-        const d = res.data;
+        const d = await dispatch(
+          fetchJobCard({ employeeId: employeeId.trim().toUpperCase(), month }),
+        ).unwrap();
         if (!d.days?.length) {
           setError("এই মাসে কোনো অ্যাটেনডেন্স রেকর্ড নেই। আগে Calculate করুন।");
         } else {
@@ -145,10 +135,7 @@ const JobCard = () => {
           setMeta({ company: "", section: "", skipped: 0 });
         }
       } else {
-        const res = await api.get("/daily-attendance/section-job-cards", {
-          params: { section, month },
-        });
-        const d = res.data;
+        const d = await dispatch(fetchSectionJobCards({ section, month })).unwrap();
         setCards(d.cards || []);
         setMeta({
           company: d.company || "",
@@ -162,7 +149,7 @@ const JobCard = () => {
         }
       }
     } catch (err) {
-      setError(err.response?.data?.message || err.message);
+      setError(err);
     } finally {
       setLoading(false);
     }
@@ -192,7 +179,7 @@ const JobCard = () => {
   const tabClass = (active) =>
     `rounded-lg px-4 py-2 text-sm font-medium ${
       active
-        ? "bg-emerald-600 text-white"
+        ? "tab-on bg-brand-600 text-white"
         : "border bg-white text-slate-600 hover:bg-slate-50"
     }`;
 
@@ -201,7 +188,7 @@ const JobCard = () => {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="flex items-center gap-2 text-2xl font-bold text-slate-800">
-            <FileText className="text-emerald-600" size={26} />
+            <FileText className="text-brand-600" size={26} />
             Employee Job Card
           </h1>
           <p className="mt-1 text-sm text-slate-500">
@@ -278,7 +265,7 @@ const JobCard = () => {
         <button
           type="submit"
           disabled={loading}
-          className="flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
+          className="flex items-center gap-2 rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
         >
           <Search size={16} />
           {loading ? "Loading..." : "Load Job Card"}

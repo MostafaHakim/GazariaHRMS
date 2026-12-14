@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 
 import {
@@ -15,7 +15,7 @@ import {
 import { useAppDispatch } from "../hooks/useAppDispatch";
 import { useAppSelector } from "../hooks/useAppSelector";
 
-import api from "../services/api";
+import { fetchDashboardAttendance } from "../features/reports/reportSlice";
 import { fetchEmployees } from "../features/employees/employeeSlice";
 import { fetchDepartments } from "../features/departments/departmentSlice";
 
@@ -73,43 +73,20 @@ const Dashboard = () => {
     day: "2-digit",
   }).format(new Date());
 
-  const [attendanceSummary, setAttendanceSummary] = useState(null);
-  const [pendingLeaves, setPendingLeaves] = useState(0);
-  const [attendanceLoading, setAttendanceLoading] = useState(true);
-  const [attendanceFailed, setAttendanceFailed] = useState(false);
+  const {
+    summary: attendanceSummary,
+    pendingLeaves,
+    loading: attendanceLoading,
+    failed: attendanceFailed,
+    updatedAt: updatedAtMs,
+  } = useAppSelector((state) => state.reports.dashboard);
+  const updatedAt = useMemo(() => (updatedAtMs ? new Date(updatedAtMs) : null), [updatedAtMs]);
   const [refreshing, setRefreshing] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
-  const [updatedAt, setUpdatedAt] = useState(null);
 
   useEffect(() => {
-    let active = true;
-
-    Promise.all([
-      api.get("/daily-attendance", { params: { date: todayKey, limit: 1 } }),
-      api.get("/leaves", { params: { status: "PENDING", limit: 1 } }),
-    ])
-      .then(([attendanceRes, leaveRes]) => {
-        if (!active) return;
-        setAttendanceSummary(attendanceRes.data.summary || null);
-        setPendingLeaves(leaveRes.data.summary?.pending || 0);
-        setAttendanceFailed(false);
-        setUpdatedAt(new Date());
-      })
-      .catch(() => {
-        if (!active) return;
-        setAttendanceSummary(null);
-        setAttendanceFailed(true);
-      })
-      .finally(() => {
-        if (!active) return;
-        setAttendanceLoading(false);
-        setRefreshing(false);
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [todayKey, refreshKey]);
+    dispatch(fetchDashboardAttendance(todayKey)).finally(() => setRefreshing(false));
+  }, [dispatch, todayKey, refreshKey]);
 
   const handleRefresh = () => {
     setRefreshing(true);
@@ -193,7 +170,7 @@ const Dashboard = () => {
             <Link
               key={item.label}
               to={item.to}
-              className="group flex items-center justify-between gap-3 px-5 py-4 transition hover:bg-slate-50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-emerald-500"
+              className="group flex items-center justify-between gap-3 px-5 py-4 transition hover:bg-slate-50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-500"
             >
               <div>
                 <p
@@ -241,7 +218,7 @@ const Dashboard = () => {
               <li key={to + label}>
                 <Link
                   to={to}
-                  className="group flex items-center gap-3 px-5 py-3 transition hover:bg-slate-50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-emerald-500"
+                  className="group flex items-center gap-3 px-5 py-3 transition hover:bg-slate-50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-500"
                 >
                   <span className={`rounded-lg p-2 ${color}`}>
                     <Icon size={18} />

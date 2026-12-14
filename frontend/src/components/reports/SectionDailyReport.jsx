@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { useReactToPrint } from "react-to-print";
 import { FileSpreadsheet, Printer, Search } from "lucide-react";
-import api from "../../services/api";
+import { useAppDispatch } from "../../hooks/useAppDispatch";
+import { useAppSelector } from "../../hooks/useAppSelector";
+import { fetchSectionReport, exportSectionReport } from "../../features/reports/reportSlice";
 
 const getToday = () =>
   new Intl.DateTimeFormat("en-CA", {
@@ -18,33 +20,30 @@ const PAGE_STYLE = `
   tr { page-break-inside: avoid; }
 `;
 
-const th = "border border-slate-300 bg-emerald-700 px-2 py-1.5 text-center text-xs font-semibold text-white";
+const th = "border border-slate-300 bg-brand-700 px-2 py-1.5 text-center text-xs font-semibold text-white";
 const td = "border border-slate-300 px-2 py-1 text-sm";
 
 const SectionDailyReport = ({ companyName = "" }) => {
+  const dispatch = useAppDispatch();
   const [date, setDate] = useState(getToday());
-  const [data, setData] = useState(null);
-  const [loading, setLoading] = useState(false);
-  const [exporting, setExporting] = useState(false);
+  const data = useAppSelector((s) => s.reports.sectionReport);
+  const loading = useAppSelector((s) => s.reports.sectionLoading);
+  const exporting = useAppSelector((s) => s.reports.exporting);
   const [error, setError] = useState("");
   const printRef = useRef(null);
 
   const load = async (d = date) => {
-    setLoading(true);
     setError("");
     try {
-      const res = await api.get("/daily-attendance/section-report", { params: { date: d } });
-      setData(res.data);
+      await dispatch(fetchSectionReport(d)).unwrap();
     } catch (err) {
-      setError(err.response?.data?.message || err.message);
-      setData(null);
-    } finally {
-      setLoading(false);
+      setError(err);
     }
   };
 
   useEffect(() => {
-    load(date);
+    const t = setTimeout(() => load(date), 0);
+    return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [date]);
 
@@ -55,23 +54,11 @@ const SectionDailyReport = ({ companyName = "" }) => {
   });
 
   const exportExcel = async () => {
-    setExporting(true);
     setError("");
     try {
-      const res = await api.get("/daily-attendance/section-report/export", {
-        params: { date },
-        responseType: "blob",
-      });
-      const url = URL.createObjectURL(res.data);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `section-report-${date}.xlsx`;
-      a.click();
-      URL.revokeObjectURL(url);
-    } catch (err) {
+      await dispatch(exportSectionReport(date)).unwrap();
+    } catch {
       setError("Could not download Excel");
-    } finally {
-      setExporting(false);
     }
   };
 
@@ -93,7 +80,7 @@ const SectionDailyReport = ({ companyName = "" }) => {
         <button
           onClick={() => load()}
           disabled={loading}
-          className="flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
+          className="flex items-center gap-2 rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
         >
           <Search size={16} />
           {loading ? "Loading..." : "Load Report"}
@@ -105,7 +92,7 @@ const SectionDailyReport = ({ companyName = "" }) => {
               disabled={exporting}
               className="flex items-center gap-2 rounded-lg border px-4 py-2 text-sm hover:bg-slate-50 disabled:opacity-50"
             >
-              <FileSpreadsheet size={16} className="text-emerald-600" />
+              <FileSpreadsheet size={16} className="text-brand-600" />
               {exporting ? "..." : "Excel"}
             </button>
             <button

@@ -53,7 +53,7 @@ const DepartmentOverview = ({ departments, employees }) => {
 
                 <div className="h-2 overflow-hidden rounded-full bg-slate-100">
                   <div
-                    className="h-full rounded-full bg-emerald-500 transition-all"
+                    className="h-full rounded-full bg-brand-500 transition-all"
                     style={{ width: `${percentage}%` }}
                   />
                 </div>

@@ -10,7 +10,9 @@ import {
   AlertCircle,
   AlertTriangle,
 } from "lucide-react";
-import api from "../services/api";
+import { useAppDispatch } from "../hooks/useAppDispatch";
+import { useAppSelector } from "../hooks/useAppSelector";
+import { fetchShifts, saveShift, setShiftActive } from "../features/shifts/shiftSlice";
 
 const emptyForm = {
   name: "",
@@ -49,9 +51,10 @@ const to12 = (t) => {
 const REQUIRED_CODES = ["DAY-01", "NIGHT-01"];
 
 const Shifts = () => {
-  const [shifts, setShifts] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
+  const dispatch = useAppDispatch();
+  const shifts = useAppSelector((state) => state.shifts.items);
+  const loading = useAppSelector((state) => state.shifts.loading);
+  const saving = useAppSelector((state) => state.shifts.saving);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [status, setStatus] = useState("all");
@@ -62,14 +65,11 @@ const Shifts = () => {
 
   const load = useCallback(async () => {
     try {
-      const res = await api.get("/shifts");
-      setShifts(res.data.shifts || []);
+      await dispatch(fetchShifts()).unwrap();
     } catch (err) {
-      setError(err.response?.data?.message || "Shift লোড করা যায়নি");
-    } finally {
-      setLoading(false);
+      setError(err || "Shift লোড করা যায়নি");
     }
-  }, []);
+  }, [dispatch]);
 
   useEffect(() => {
     const t = setTimeout(load, 0);
@@ -153,21 +153,17 @@ const Shifts = () => {
       description: form.description,
     };
 
-    setSaving(true);
     try {
-      if (editingId) {
-        const res = await api.put(`/shifts/${editingId}`, { ...payload, isActive: form.isActive });
-        setMessage(res.data.message || "Shift আপডেট হয়েছে");
-      } else {
-        const res = await api.post("/shifts", payload);
-        setMessage(res.data.message || "Shift তৈরি হয়েছে");
-      }
+      const text = await dispatch(
+        saveShift({
+          id: editingId,
+          data: editingId ? { ...payload, isActive: form.isActive } : payload,
+        }),
+      ).unwrap();
+      setMessage(text);
       closeModal();
-      await load();
     } catch (err) {
-      setError(err.response?.data?.message || "সেভ করা যায়নি");
-    } finally {
-      setSaving(false);
+      setError(err || "সেভ করা যায়নি");
     }
   };
 
@@ -184,11 +180,9 @@ const Shifts = () => {
       return;
     }
     try {
-      await api.put(`/shifts/${shift._id}`, { isActive: next });
-      setMessage(next ? "Shift চালু হয়েছে" : "Shift বন্ধ হয়েছে");
-      await load();
+      setMessage(await dispatch(setShiftActive({ id: shift._id, isActive: next })).unwrap());
     } catch (err) {
-      setError(err.response?.data?.message || "স্ট্যাটাস বদলানো যায়নি");
+      setError(err || "স্ট্যাটাস বদলানো যায়নি");
     }
   };
 
@@ -210,7 +204,7 @@ const Shifts = () => {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <div className="flex items-center gap-2">
-            <Clock className="text-emerald-600" />
+            <Clock className="text-brand-600" />
             <h1 className="text-2xl font-bold text-gray-800">Shift Management</h1>
           </div>
           <p className="mt-1 text-sm text-gray-500">
@@ -220,7 +214,7 @@ const Shifts = () => {
         <button
           type="button"
           onClick={() => openCreate()}
-          className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700"
+          className="inline-flex items-center gap-2 rounded-lg bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-700"
         >
           <Plus size={16} /> নতুন Shift
         </button>
@@ -279,7 +273,7 @@ const Shifts = () => {
             onClick={() => setStatus(val)}
             className={`rounded-full px-3 py-1.5 text-xs font-semibold ${
               status === val
-                ? "bg-emerald-600 text-white"
+                ? "tab-on bg-brand-600 text-white"
                 : "border border-gray-200 bg-white text-gray-600"
             }`}
           >
@@ -512,7 +506,7 @@ const Shifts = () => {
               <button
                 type="submit"
                 disabled={saving}
-                className="rounded-lg bg-emerald-600 px-5 py-2 text-sm font-semibold text-white disabled:opacity-60"
+                className="rounded-lg bg-brand-600 px-5 py-2 text-sm font-semibold text-white disabled:opacity-60"
               >
                 {saving ? "সেভ হচ্ছে..." : editingId ? "আপডেট করুন" : "তৈরি করুন"}
               </button>

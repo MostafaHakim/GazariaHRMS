@@ -1,14 +1,20 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Plus } from "lucide-react";
-import api from "../../services/api";
+import { useAppSelector } from "../../hooks/useAppSelector";
+import { useAppDispatch } from "../../hooks/useAppDispatch";
+import {
+  fetchCheques, fetchChart, fetchPartyOptions, createCheque, chequeAction, clearCheque,
+} from "../../features/accounts/accountsSlice";
 import { PageHeader, Alert, Modal, Field, Badge, inputCls, btnPrimary, btnGhost, th, td, money, fmtDate, today, statusTone, errMsg } from "../../components/accounts/common";
 
 const Cheques = () => {
   const [status, setStatus] = useState("PENDING");
-  const [rows, setRows] = useState([]);
-  const [banks, setBanks] = useState([]);
-  const [accounts, setAccounts] = useState([]);
-  const [parties, setParties] = useState([]);
+  const dispatch = useAppDispatch();
+  const rows = useAppSelector((s) => s.accounts.cheques);
+  const chart = useAppSelector((s) => s.accounts.chart);
+  const parties = useAppSelector((s) => s.accounts.partyOptions);
+  const accounts = useMemo(() => chart.filter((x) => x.isActive), [chart]);
+  const banks = useMemo(() => accounts.filter((x) => x.cashKind === "BANK"), [accounts]);
   const [modal, setModal] = useState(false);
   const [clear, setClear] = useState(null);
   const [f, setF] = useState({});
@@ -17,31 +23,26 @@ const Cheques = () => {
   const [msg, setMsg] = useState("");
 
   const load = useCallback(async () => {
-    try { const { data } = await api.get("/accounts/cheques", { params: { status } }); setRows(data.cheques); } catch (e) { setError(errMsg(e)); }
-  }, [status]);
-  useEffect(() => { load(); }, [load]);
+    try { await dispatch(fetchCheques({ status })).unwrap(); } catch (e) { setError(errMsg(e)); }
+  }, [dispatch, status]);
+  useEffect(() => { const t = setTimeout(load, 0); return () => clearTimeout(t); }, [load]);
   useEffect(() => {
-    (async () => {
-      try {
-        const [a, p] = await Promise.all([api.get("/accounts/accounts"), api.get("/accounts/parties")]);
-        const list = a.data.accounts.filter((x) => x.isActive);
-        setAccounts(list); setBanks(list.filter((x) => x.cashKind === "BANK")); setParties(p.data.parties);
-      } catch { /* ignore */ }
-    })();
-  }, []);
+    dispatch(fetchChart());
+    dispatch(fetchPartyOptions());
+  }, [dispatch]);
 
   const set = (k) => (e) => setF((s) => ({ ...s, [k]: e.target.value }));
   const save = async (e) => {
     e.preventDefault();
-    try { await api.post("/accounts/cheques", { ...f, amount: Number(f.amount) }); setModal(false); setMsg("Cheque saved"); load(); } catch (err) { setError(errMsg(err)); }
+    try { await dispatch(createCheque({ ...f, amount: Number(f.amount) })).unwrap(); setModal(false); setMsg("Cheque saved"); load(); } catch (err) { setError(errMsg(err)); }
   };
   const act = async (c, what) => {
-    try { await api.post(`/accounts/cheques/${c._id}/${what}`); setMsg(`Cheque ${what === "bounce" ? "marked bounced" : "cancelled"}`); load(); } catch (err) { setError(errMsg(err)); }
+    try { await dispatch(chequeAction({ id: c._id, what })).unwrap(); setMsg(`Cheque ${what === "bounce" ? "marked bounced" : "cancelled"}`); load(); } catch (err) { setError(errMsg(err)); }
   };
   const doClear = async (e) => {
     e.preventDefault();
     try {
-      const { data } = await api.post(`/accounts/cheques/${clear._id}/clear`, { date: cf.date, ...(cf.counterAccount ? { counterAccount: cf.counterAccount } : {}) });
+      const data = await dispatch(clearCheque({ id: clear._id, body: { date: cf.date, ...(cf.counterAccount ? { counterAccount: cf.counterAccount } : {}) } })).unwrap();
       setClear(null); setMsg(`Cleared — voucher ${data.voucher.voucherNo} (${data.voucher.status})`); load();
     } catch (err) { setError(errMsg(err)); }
   };
@@ -57,7 +58,7 @@ const Cheques = () => {
       <Alert onClose={() => setError("")}>{modal || clear ? "" : error}</Alert>
       <div className="flex gap-2">
         {["PENDING", "CLEARED", "BOUNCED", "CANCELLED"].map((s) => (
-          <button key={s} onClick={() => setStatus(s)} className={`rounded-full border px-4 py-1.5 text-sm font-medium ${status === s ? "border-emerald-600 bg-emerald-600 text-white" : "bg-white hover:bg-slate-50"}`}>{s}</button>
+          <button key={s} onClick={() => setStatus(s)} className={`rounded-full border px-4 py-1.5 text-sm font-medium ${status === s ? "tab-on border-brand-600 bg-brand-600 text-white" : "bg-white hover:bg-slate-50"}`}>{s}</button>
         ))}
       </div>
       <div className="overflow-x-auto rounded-xl border bg-white">
@@ -76,7 +77,7 @@ const Cheques = () => {
                 <td className={td}><Badge tone={statusTone[c.status]}>{c.status}</Badge>{c.voucher?.voucherNo && <div className="text-xs text-slate-500">{c.voucher.voucherNo}</div>}</td>
                 <td className={`${td} text-right whitespace-nowrap`}>
                   {c.status === "PENDING" && (<>
-                    <button className="rounded px-2 py-1 text-xs text-emerald-700 hover:bg-emerald-50" onClick={() => { setClear(c); setCf({ date: today(), counterAccount: "" }); setError(""); }}>Clear</button>
+                    <button className="rounded px-2 py-1 text-xs text-brand-700 hover:bg-brand-50" onClick={() => { setClear(c); setCf({ date: today(), counterAccount: "" }); setError(""); }}>Clear</button>
                     <button className="rounded px-2 py-1 text-xs text-red-600 hover:bg-red-50" onClick={() => act(c, "bounce")}>Bounce</button>
                     <button className="rounded px-2 py-1 text-xs text-slate-600 hover:bg-slate-100" onClick={() => act(c, "cancel")}>Cancel</button>
                   </>)}

@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { Plus, Search, Check, Ban, Pencil, Eye } from "lucide-react";
-import api from "../../services/api";
 import { useAppSelector } from "../../hooks/useAppSelector";
+import { useAppDispatch } from "../../hooks/useAppDispatch";
+import {
+  fetchVouchers, fetchVoucher, voucherAction,
+} from "../../features/accounts/accountsSlice";
 import VoucherModal from "../../components/accounts/VoucherModal";
 import {
   PageHeader, Alert, Badge, Modal, Field, inputCls, btnPrimary, btnGhost, th, td, money, fmtDate, statusTone, monthStart, today, errMsg,
@@ -10,40 +13,33 @@ import {
 const Vouchers = () => {
   const user = useAppSelector((s) => s.auth.user);
   const isAdmin = user?.role === "ADMIN";
-  const [rows, setRows] = useState([]);
-  const [total, setTotal] = useState(0);
+  const dispatch = useAppDispatch();
+  const { items: rows, total, pages } = useAppSelector((s) => s.accounts.vouchers);
+  const loading = useAppSelector((s) => s.accounts.vouchersLoading);
   const [page, setPage] = useState(1);
-  const [pages, setPages] = useState(1);
   const [f, setF] = useState({ type: "", status: "", from: monthStart(), to: today(), search: "" });
   const [msg, setMsg] = useState("");
   const [error, setError] = useState("");
-  const [loading, setLoading] = useState(false);
   const [modal, setModal] = useState(null); // {mode:'new'|'edit', voucher}
   const [detail, setDetail] = useState(null);
   const [voidFor, setVoidFor] = useState(null);
   const [reason, setReason] = useState("");
 
   const load = useCallback(async () => {
-    setLoading(true);
     try {
       const params = { ...Object.fromEntries(Object.entries(f).filter(([, v]) => v)), page };
-      const { data } = await api.get("/accounts/vouchers", { params });
-      setRows(data.vouchers);
-      setTotal(data.total);
-      setPages(data.pages);
+      await dispatch(fetchVouchers(params)).unwrap();
     } catch (e) {
       setError(errMsg(e));
-    } finally {
-      setLoading(false);
     }
-  }, [f, page]);
+  }, [dispatch, f, page]);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => { const t = setTimeout(load, 0); return () => clearTimeout(t); }, [load]);
 
   const act = async (fn) => {
     setError("");
     try {
-      const { data } = await fn();
+      const data = await fn();
       setMsg(data.message || "Done");
       setDetail(null);
       load();
@@ -54,17 +50,20 @@ const Vouchers = () => {
 
   const open = async (v) => {
     try {
-      const { data } = await api.get(`/accounts/vouchers/${v._id}`);
-      setDetail(data.voucher);
+      setDetail(await dispatch(fetchVoucher(v._id)).unwrap());
     } catch (e) {
       setError(errMsg(e));
     }
   };
 
   const startEdit = async (v) => {
-    const { data } = await api.get(`/accounts/vouchers/${v._id}`);
-    // cashKind তথ্য লাগবে — VoucherModal নিজে অ্যাকাউন্ট লিস্ট থেকে বের করে
-    setModal({ mode: "edit", voucher: data.voucher });
+    try {
+      const voucher = await dispatch(fetchVoucher(v._id)).unwrap();
+      // cashKind তথ্য লাগবে — VoucherModal নিজে অ্যাকাউন্ট লিস্ট থেকে বের করে
+      setModal({ mode: "edit", voucher });
+    } catch (e) {
+      setError(errMsg(e));
+    }
   };
 
   const setFilter = (k) => (e) => { setPage(1); setF((s) => ({ ...s, [k]: e.target.value })); };
@@ -126,7 +125,7 @@ const Vouchers = () => {
                     <button title="Edit" className="p-1.5 text-blue-600 hover:bg-blue-50 rounded" onClick={() => startEdit(v)}><Pencil size={16} /></button>
                   )}
                   {v.status === "PENDING" && isAdmin && (
-                    <button title="Approve" className="p-1.5 text-emerald-600 hover:bg-emerald-50 rounded" onClick={() => act(() => api.post(`/accounts/vouchers/${v._id}/approve`))}><Check size={16} /></button>
+                    <button title="Approve" className="p-1.5 text-brand-600 hover:bg-brand-50 rounded" onClick={() => act(() => dispatch(voucherAction({ id: v._id, action: "approve" })).unwrap())}><Check size={16} /></button>
                   )}
                   {v.status !== "VOID" && (isAdmin || (v.status === "PENDING" && String(v.createdBy) === String(user?._id || user?.id))) && (
                     <button title="Void" className="p-1.5 text-red-600 hover:bg-red-50 rounded" onClick={() => { setVoidFor(v); setReason(""); }}><Ban size={16} /></button>
@@ -197,7 +196,7 @@ const Vouchers = () => {
           </Field>
           <div className="mt-4 flex justify-end gap-2">
             <button className={btnGhost} onClick={() => setVoidFor(null)}>Cancel</button>
-            <button className={btnPrimary} disabled={!reason.trim()} onClick={() => { const v = voidFor; setVoidFor(null); act(() => api.post(`/accounts/vouchers/${v._id}/void`, { reason })); }}>Void voucher</button>
+            <button className={btnPrimary} disabled={!reason.trim()} onClick={() => { const v = voidFor; setVoidFor(null); act(() => dispatch(voucherAction({ id: v._id, action: "void", body: { reason } })).unwrap()); }}>Void voucher</button>
           </div>
         </Modal>
       )}

@@ -8,7 +8,7 @@ const AttendanceFilters = ({
   options = { devices: [], sections: [], departments: [] },
 }) => {
   const selectClass =
-    "border border-slate-200 rounded-lg px-3 py-2 text-sm bg-white outline-none focus:ring-2 focus:ring-emerald-500";
+    "border border-slate-200 rounded-lg px-3 py-2 text-sm bg-white outline-none focus:ring-2 focus:ring-brand-500";
 
   // Enter চাপলে সার্চ
   const handleKeyDown = (e) => {
@@ -29,7 +29,7 @@ const AttendanceFilters = ({
           value={filters.search}
           onKeyDown={handleKeyDown}
           onChange={(e) => setFilters({ ...filters, search: e.target.value })}
-          className="border border-slate-200 rounded-lg px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-emerald-500"
+          className="border border-slate-200 rounded-lg px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-brand-500"
         />
 
         <select
@@ -96,7 +96,7 @@ const AttendanceFilters = ({
         <div className="flex gap-2">
           <button
             onClick={onSearch}
-            className="flex-1 bg-emerald-600 text-white rounded-lg px-3 py-2 text-sm hover:bg-emerald-700 flex items-center justify-center gap-2"
+            className="flex-1 bg-brand-600 text-white rounded-lg px-3 py-2 text-sm hover:bg-brand-700 flex items-center justify-center gap-2"
           >
             <Search size={16} />
             Search

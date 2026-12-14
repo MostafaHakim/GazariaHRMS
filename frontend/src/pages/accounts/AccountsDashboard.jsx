@@ -1,11 +1,14 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Wallet, ArrowDownCircle, ArrowUpCircle, HandCoins, Receipt, ClipboardCheck, CalendarClock, RefreshCw } from "lucide-react";
-import api from "../../services/api";
 import { useAppSelector } from "../../hooks/useAppSelector";
+import { useAppDispatch } from "../../hooks/useAppDispatch";
+import {
+  fetchAccountsDashboard, syncHr,
+} from "../../features/accounts/accountsSlice";
 import { PageHeader, Alert, money, th, td, btnGhost, btnPrimary, errMsg } from "../../components/accounts/common";
 
-const TONE = { emerald: "text-emerald-600", red: "text-red-600", amber: "text-amber-600" };
+const TONE = { emerald: "text-brand-600", red: "text-red-600", amber: "text-amber-600" };
 const Card = ({ icon: Icon, label, value, sub, tone = "emerald", to }) => {
   const body = (
     <div className="rounded-xl border bg-white p-4 transition hover:shadow-sm">
@@ -22,9 +25,10 @@ const Card = ({ icon: Icon, label, value, sub, tone = "emerald", to }) => {
 
 const AccountsDashboard = () => {
   const role = useAppSelector((s) => s.auth.user?.role);
-  const [d, setD] = useState(null);
-  const [hr, setHr] = useState(null);
-  const [group, setGroup] = useState(null);
+  const dispatch = useAppDispatch();
+  const d = useAppSelector((s) => s.accounts.dashboard);
+  const hr = useAppSelector((s) => s.accounts.hrSync);
+  const group = useAppSelector((s) => s.accounts.group);
   const [error, setError] = useState("");
   const [msg, setMsg] = useState("");
   const [syncing, setSyncing] = useState(false);
@@ -32,23 +36,19 @@ const AccountsDashboard = () => {
   const load = async () => {
     setError("");
     try {
-      const [a, b] = await Promise.all([api.get("/accounts/dashboard"), api.get("/accounts/hr-sync")]);
-      setD(a.data);
-      setHr(b.data);
-      if (role === "ADMIN") {
-        const g = await api.get("/accounts-group/summary");
-        setGroup(g.data);
-      }
+      await dispatch(fetchAccountsDashboard(role === "ADMIN")).unwrap();
     } catch (e) {
       setError(errMsg(e));
     }
   };
-  useEffect(() => { load(); /* eslint-disable-next-line */ }, []);
+  useEffect(() => {
+    dispatch(fetchAccountsDashboard(role === "ADMIN")).unwrap().catch((e) => setError(errMsg(e)));
+  }, [dispatch, role]);
 
   const sync = async () => {
     setSyncing(true);
     try {
-      const { data } = await api.post("/accounts/hr-sync");
+      const data = await dispatch(syncHr()).unwrap();
       setMsg(`HR sync done — salary ${data.payroll}, recovery ${data.recovery}, advance ${data.advances}${data.skipped?.length ? ` · skipped: ${data.skipped.join("; ")}` : ""}`);
       load();
     } catch (e) {
@@ -106,14 +106,14 @@ const AccountsDashboard = () => {
                 {d.trend.map((t) => (
                   <div key={t.month} className="flex flex-1 flex-col items-center gap-1">
                     <div className="flex h-36 w-full items-end justify-center gap-1">
-                      <div className="w-1/3 rounded-t bg-emerald-500" style={{ height: `${(t.inflow / max) * 100}%` }} title={`In ${money(t.inflow)}`} />
+                      <div className="w-1/3 rounded-t bg-brand-500" style={{ height: `${(t.inflow / max) * 100}%` }} title={`In ${money(t.inflow)}`} />
                       <div className="w-1/3 rounded-t bg-red-400" style={{ height: `${(t.outflow / max) * 100}%` }} title={`Out ${money(t.outflow)}`} />
                     </div>
                     <span className="text-[10px] text-slate-500">{t.month.slice(2)}</span>
                   </div>
                 ))}
               </div>
-              <p className="mt-2 text-xs text-slate-500"><span className="text-emerald-600">■</span> In &nbsp; <span className="text-red-500">■</span> Out</p>
+              <p className="mt-2 text-xs text-slate-500"><span className="text-brand-600">■</span> In &nbsp; <span className="text-red-500">■</span> Out</p>
             </div>
           </div>
         </>

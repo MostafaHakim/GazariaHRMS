@@ -1,37 +1,42 @@
 import { useEffect, useState } from "react";
 import { Lock, Unlock, RefreshCw } from "lucide-react";
-import api from "../../services/api";
 import { useAppSelector } from "../../hooks/useAppSelector";
+import { useAppDispatch } from "../../hooks/useAppDispatch";
+import {
+  fetchLocks, createLock, deleteLock, syncHr,
+} from "../../features/accounts/accountsSlice";
 import { PageHeader, Alert, Field, inputCls, btnPrimary, btnGhost, th, td, fmtDate, today, errMsg } from "../../components/accounts/common";
 
 const AccountsSettings = () => {
   const isAdmin = useAppSelector((s) => s.auth.user?.role) === "ADMIN";
-  const [locks, setLocks] = useState([]);
+  const dispatch = useAppDispatch();
+  const locks = useAppSelector((s) => s.accounts.locks);
+  const hr = useAppSelector((s) => s.accounts.hrSync);
   const [month, setMonth] = useState(today().slice(0, 7));
-  const [hr, setHr] = useState(null);
   const [error, setError] = useState("");
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
 
   const load = async () => {
     try {
-      const [l, h] = await Promise.all([api.get("/accounts/locks"), api.get("/accounts/hr-sync")]);
-      setLocks(l.data.locks); setHr(h.data);
+      await dispatch(fetchLocks()).unwrap();
     } catch (e) { setError(errMsg(e)); }
   };
-  useEffect(() => { load(); }, []);
+  useEffect(() => {
+    dispatch(fetchLocks()).unwrap().catch((e) => setError(errMsg(e)));
+  }, [dispatch]);
 
   const lock = async () => {
-    try { const { data } = await api.post("/accounts/locks", { month }); setMsg(data.message); load(); } catch (e) { setError(errMsg(e)); }
+    try { setMsg(await dispatch(createLock(month)).unwrap()); load(); } catch (e) { setError(errMsg(e)); }
   };
   const unlock = async (m) => {
     if (!window.confirm(`Unlock ${m}? Entries in this month can be changed again.`)) return;
-    try { const { data } = await api.delete(`/accounts/locks/${m}`); setMsg(data.message); load(); } catch (e) { setError(errMsg(e)); }
+    try { setMsg(await dispatch(deleteLock(m)).unwrap()); load(); } catch (e) { setError(errMsg(e)); }
   };
   const sync = async () => {
     setBusy(true);
     try {
-      const { data } = await api.post("/accounts/hr-sync");
+      const data = await dispatch(syncHr()).unwrap();
       setMsg(`Posted — salary ${data.payroll}, recovery ${data.recovery}, advance ${data.advances}${data.skipped?.length ? ` · skipped: ${data.skipped.join("; ")}` : ""}`);
       load();
     } catch (e) { setError(errMsg(e)); } finally { setBusy(false); }

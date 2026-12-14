@@ -81,7 +81,7 @@ const DeviceStatus = ({ devices, loading, busy, canManage, onTest, onSync }) => 
                   <button
                     onClick={() => onSync(device)}
                     disabled={isBusy}
-                    className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-medium text-white hover:bg-emerald-700 disabled:opacity-60"
+                    className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-brand-600 px-3 py-2 text-xs font-medium text-white hover:bg-brand-700 disabled:opacity-60"
                   >
                     <RefreshCw size={14} className={isBusy ? "animate-spin" : ""} /> Sync
                   </button>

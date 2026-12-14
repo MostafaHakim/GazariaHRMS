@@ -17,7 +17,7 @@ const RecentEmployees = ({ employees }) => {
 
         <Link
           to="/employees"
-          className="text-xs font-semibold text-emerald-700 hover:underline"
+          className="text-xs font-semibold text-brand-700 hover:underline"
         >
           View All
         </Link>

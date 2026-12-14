@@ -33,7 +33,6 @@ import Payroll from "../pages/Payroll";
 import AdvanceLoans from "../pages/AdvanceLoans";
 import Users from "../pages/Users";
 import GroupDashboard from "../pages/GroupDashboard";
-import Expenses from "../pages/finance/Expenses";
 import PaymentHistory from "../pages/finance/PaymentHistory";
 import AuditLogs from "../pages/finance/AuditLogs";
 import CompanyAccess from "../pages/finance/CompanyAccess";
@@ -87,7 +86,6 @@ const AppRoutes = () => {
           <Route path="/reports" element={<Reports />} />
           <Route path="/payroll" element={<Payroll />} />
           <Route path="/advances" element={<AdvanceLoans />} />
-          <Route path="/expenses" element={<Expenses />} />
           <Route path="/payment-history" element={<PaymentHistory />} />
 
           <Route element={<ProtectedRoute roles={["ADMIN"]} />}>

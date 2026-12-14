@@ -10,6 +10,20 @@ import monthlyAttendanceReducer from "../features/dailyAttendance/monthlyAttenda
 import authReducer from "../features/auth/authSlice";
 import companyReducer from "../features/company/companySlice";
 import payrollReducer from "../features/payroll/payrollSlice";
+import shiftReducer from "../features/shifts/shiftSlice";
+import leaveReducer from "../features/leaves/leaveSlice";
+import advanceReducer from "../features/advances/advanceSlice";
+import holidayReducer from "../features/holidays/holidaySlice";
+import workingDayReducer from "../features/workingDays/workingDaySlice";
+import retirementReducer from "../features/retirements/retirementSlice";
+import deviceReducer from "../features/devices/deviceSlice";
+import userReducer from "../features/users/userSlice";
+import financeReducer from "../features/finance/financeSlice";
+import accountsReducer from "../features/accounts/accountsSlice";
+import groupReducer from "../features/group/groupSlice";
+import employeeProfileReducer from "../features/employeeProfile/employeeProfileSlice";
+import reportReducer from "../features/reports/reportSlice";
+import rosterPlanReducer from "../features/rosterPlan/rosterPlanSlice";
 
 export const store = configureStore({
   reducer: {
@@ -23,5 +37,19 @@ export const store = configureStore({
     auth: authReducer,
     company: companyReducer,
     payroll: payrollReducer,
+    shifts: shiftReducer,
+    leaves: leaveReducer,
+    advances: advanceReducer,
+    holidays: holidayReducer,
+    workingDays: workingDayReducer,
+    retirements: retirementReducer,
+    devices: deviceReducer,
+    users: userReducer,
+    finance: financeReducer,
+    accounts: accountsReducer,
+    group: groupReducer,
+    employeeProfile: employeeProfileReducer,
+    reports: reportReducer,
+    rosterPlan: rosterPlanReducer,
   },
 });

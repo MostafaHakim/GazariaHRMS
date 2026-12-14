@@ -1,5 +1,50 @@
 @import "tailwindcss";
 
+/* পোর্টাল-স্টাইল থিম: রঙ বা কোণা বদলাতে হলে শুধু এখানেই বদলান */
+@theme {
+  --color-brand-50: #fdf2f2;
+  --color-brand-100: #fbe3e3;
+  --color-brand-200: #f3caca;
+  --color-brand-300: #e79d9d;
+  --color-brand-400: #d25c5c;
+  --color-brand-500: #b81f1f;
+  --color-brand-600: #a30f0f;
+  --color-brand-700: #990000;
+  --color-brand-800: #7d0000;
+  --color-brand-900: #5c0000;
+  --color-brand-950: #3d0000;
+  --color-slate-50: #f7f7f7;
+  --color-slate-100: #efefef;
+  --color-slate-200: #e0e0e0;
+  --color-slate-300: #cccccc;
+  --color-slate-400: #999999;
+  --color-slate-500: #707070;
+  --color-slate-600: #555555;
+  --color-slate-700: #3d3d3d;
+  --color-slate-800: #2b2b2b;
+  --color-slate-900: #1f1f1f;
+  --color-slate-950: #141414;
+  --color-gray-50: #f7f7f7;
+  --color-gray-100: #efefef;
+  --color-gray-200: #e0e0e0;
+  --color-gray-300: #cccccc;
+  --color-gray-400: #999999;
+  --color-gray-500: #707070;
+  --color-gray-600: #555555;
+  --color-gray-700: #3d3d3d;
+  --color-gray-800: #2b2b2b;
+  --color-gray-900: #1f1f1f;
+  --color-gray-950: #141414;
+  --radius-sm: 2px;
+  --radius-md: 3px;
+  --radius-lg: 3px;
+  --radius-xl: 4px;
+  --radius-2xl: 4px;
+  --shadow-sm: 0 0 #0000;
+  --shadow-lg: 0 2px 8px rgb(0 0 0 / .12);
+}
+
+
 * {
   box-sizing: border-box;
 }
@@ -11,7 +56,7 @@ html {
 body {
   margin: 0;
   min-width: 320px;
-  background: #f8fafc;
+  background: #fff;
   color: #1e293b;
   font-family: Arial, Helvetica, sans-serif;
 }
@@ -32,8 +77,8 @@ button:disabled {
 }
 
 ::selection {
-  background: #a7f3d0;
-  color: #064e3b;
+  background: #f3caca;
+  color: #5c0000;
 }
 
 @layer utilities {
@@ -51,4 +96,41 @@ button:disabled {
 /* ড্যাশবোর্ডের ফন্ট: বাংলা ও ইংরেজি দুটোই পরিষ্কার দেখায় */
 .font-dash {
   font-family: "Hind Siliguri", "Noto Sans Bengali", system-ui, Arial, sans-serif;
+}
+
+@media screen {
+  .app-topbar,
+  thead tr,
+  button.border:not([class*=" bg-"]),
+  button.border.bg-white {
+    background-image: linear-gradient(#ffffff, #e6e6e6);
+  }
+  .app-topbar { border-color: #c4c4c4; }
+  thead th { color: #222; font-weight: 700; border-right: 1px solid #d6d6d6; }
+  thead th:last-child { border-right: 0; }
+  tbody tr:hover { background-color: #f7f7f7; }
+  input:focus, select:focus, textarea:focus { border-color: #7a9cc0; }
+}
+
+/* পোর্টাল-স্টাইল বাটন: সাদা-ধূসর, হোভারে কমলা বর্ডার */
+@media screen {
+  :is(button, a):is(.rounded-lg, .rounded-md, .rounded, .rounded-full):is(.border, .bg-brand-600, .bg-brand-700):not([class^="bg-red-"],[class*=" bg-red-"],[class^="bg-rose-"],[class*=" bg-rose-"],[class^="bg-pink-"],[class*=" bg-pink-"],[class^="bg-orange-"],[class*=" bg-orange-"],[class^="bg-amber-"],[class*=" bg-amber-"],[class^="bg-yellow-"],[class*=" bg-yellow-"],[class^="bg-lime-"],[class*=" bg-lime-"],[class^="bg-green-"],[class*=" bg-green-"],[class^="bg-emerald-"],[class*=" bg-emerald-"],[class^="bg-teal-"],[class*=" bg-teal-"],[class^="bg-cyan-"],[class*=" bg-cyan-"],[class^="bg-sky-"],[class*=" bg-sky-"],[class^="bg-blue-"],[class*=" bg-blue-"],[class^="bg-indigo-"],[class*=" bg-indigo-"],[class^="bg-violet-"],[class*=" bg-violet-"],[class^="bg-purple-"],[class*=" bg-purple-"],[class^="bg-fuchsia-"],[class*=" bg-fuchsia-"],.border-dashed, .side-row) {
+    background: linear-gradient(#ffffff 45%, #dcdcdc);
+    border: 1px solid #b5b5b5;
+    border-radius: 5px;
+    color: #222;
+    font-weight: 700;
+    box-shadow: 0 1px 2px rgb(0 0 0 / .2);
+  }
+  :is(button, a):is(.rounded-lg, .rounded-md, .rounded, .rounded-full):is(.border, .bg-brand-600, .bg-brand-700):not([class^="bg-red-"],[class*=" bg-red-"],[class^="bg-rose-"],[class*=" bg-rose-"],[class^="bg-pink-"],[class*=" bg-pink-"],[class^="bg-orange-"],[class*=" bg-orange-"],[class^="bg-amber-"],[class*=" bg-amber-"],[class^="bg-yellow-"],[class*=" bg-yellow-"],[class^="bg-lime-"],[class*=" bg-lime-"],[class^="bg-green-"],[class*=" bg-green-"],[class^="bg-emerald-"],[class*=" bg-emerald-"],[class^="bg-teal-"],[class*=" bg-teal-"],[class^="bg-cyan-"],[class*=" bg-cyan-"],[class^="bg-sky-"],[class*=" bg-sky-"],[class^="bg-blue-"],[class*=" bg-blue-"],[class^="bg-indigo-"],[class*=" bg-indigo-"],[class^="bg-violet-"],[class*=" bg-violet-"],[class^="bg-purple-"],[class*=" bg-purple-"],[class^="bg-fuchsia-"],[class*=" bg-fuchsia-"],.border-dashed, :disabled):is(:hover, :focus-visible),
+  :is(button, a).tab-on.tab-on {
+    border-color: #d99a55;
+    box-shadow: 0 0 4px 1px rgb(230 160 80 / .65);
+  }
+  :is(button, a).tab-on.tab-on { color: #990000; }
+
+  .side-panel { background: #dedede; border: 1px solid #c2c2c2; border-radius: 5px; box-shadow: 0 2px 4px rgb(0 0 0 / .2); }
+  .side-row { display: flex; align-items: center; justify-content: space-between; padding: 8px 12px; font-size: 13px; text-align: left; border-bottom: 1px solid #c6c6c6; box-shadow: inset 0 -1px #f4f4f4; }
+  .side-sub { padding-left: 22px; background: #e9e9e9; }
+  .side-row:hover { background: #f4f4f4; color: #990000; }
 }

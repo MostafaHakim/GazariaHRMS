@@ -1,55 +1,50 @@
 import { useCallback, useEffect, useState } from "react";
 import { Building2, Plus, Save, RefreshCw, CheckCircle2 } from "lucide-react";
-import api from "../services/api";
 import { useAppDispatch } from "../hooks/useAppDispatch";
 import { useAppSelector } from "../hooks/useAppSelector";
-import { fetchCompanies, setActiveCompany } from "../features/company/companySlice";
+import { fetchCompanies, setActiveCompany, fetchAllCompanies, saveCompany, setCompanyActive } from "../features/company/companySlice";
 
 const empty = { name: "", code: "", legalName: "", address: "", phone: "", email: "" };
-const inputClass = "mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-emerald-500";
+const inputClass = "mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-brand-500";
 
 export default function Companies() {
   const dispatch = useAppDispatch();
   const activeCompanyId = useAppSelector((s) => s.company.activeCompanyId);
 
-  const [companies, setCompanies] = useState([]);
+  const companies = useAppSelector((s) => s.company.adminCompanies);
+  const loading = useAppSelector((s) => s.company.adminLoading);
+  const saving = useAppSelector((s) => s.company.adminSaving);
   const [form, setForm] = useState(empty);
   const [editingId, setEditingId] = useState("");
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
   const load = useCallback(async () => {
-    setLoading(true);
     try {
-      const { data } = await api.get("/companies", { params: { all: 1 } });
-      setCompanies(data.companies || []);
+      await dispatch(fetchAllCompanies()).unwrap();
       setError("");
     } catch (e) {
-      setError(e.response?.data?.message || "কোম্পানির তালিকা লোড করা যায়নি");
-    } finally {
-      setLoading(false);
+      setError(e || "কোম্পানির তালিকা লোড করা যায়নি");
     }
-  }, []);
+  }, [dispatch]);
 
   useEffect(() => {
-    load();
+    const t = setTimeout(load, 0);
+    return () => clearTimeout(t);
   }, [load]);
 
   const setField = (key, value) => setForm((v) => ({ ...v, [key]: value }));
 
   const submit = async (e) => {
     e.preventDefault();
-    setSaving(true);
     setMessage("");
     setError("");
     try {
       if (editingId) {
-        await api.patch(`/companies/${editingId}`, form);
+        await dispatch(saveCompany({ id: editingId, body: form })).unwrap();
         setMessage("কোম্পানির তথ্য আপডেট হয়েছে");
       } else {
-        await api.post("/companies", form);
+        await dispatch(saveCompany({ body: form })).unwrap();
         setMessage("নতুন কোম্পানি যোগ হয়েছে। এখন উপরের Company মেনু থেকে সিলেক্ট করে ডিভাইস, Department ও Employee যোগ করুন।");
       }
       setForm(empty);
@@ -57,9 +52,7 @@ export default function Companies() {
       await load();
       dispatch(fetchCompanies()); // উপরের Company dropdown হালনাগাদ
     } catch (err) {
-      setError(err.response?.data?.message || "সংরক্ষণ করা যায়নি");
-    } finally {
-      setSaving(false);
+      setError(err || "সংরক্ষণ করা যায়নি");
     }
   };
 
@@ -86,11 +79,11 @@ export default function Companies() {
     if (!next && !window.confirm(`"${c.name}" নিষ্ক্রিয় করবেন? ডেটা মুছবে না, কিন্তু কোম্পানিটি মেনুতে আর দেখা যাবে না।`)) return;
     setError("");
     try {
-      await api.patch(`/companies/${c._id}`, { isActive: next });
+      await dispatch(setCompanyActive({ id: c._id, isActive: next })).unwrap();
       await load();
       dispatch(fetchCompanies());
     } catch (err) {
-      setError(err.response?.data?.message || "পরিবর্তন করা যায়নি");
+      setError(err || "পরিবর্তন করা যায়নি");
     }
   };
 
@@ -99,7 +92,7 @@ export default function Companies() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <div className="flex items-center gap-2">
-            <Building2 className="text-emerald-600" size={25} />
+            <Building2 className="text-brand-600" size={25} />
             <h1 className="text-2xl font-bold text-slate-800">Companies</h1>
           </div>
           <p className="mt-1 text-sm text-slate-500">গ্রুপের কোম্পানি যোগ ও সম্পাদনা করুন (শুধু Group Admin)</p>
@@ -144,7 +137,7 @@ export default function Companies() {
         </label>
 
         <div className="flex gap-2 md:col-span-3">
-          <button disabled={saving} className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
+          <button disabled={saving} className="inline-flex items-center gap-2 rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
             <Save size={16} />
             {saving ? "Saving..." : editingId ? "Update Company" : "Add Company"}
           </button>
@@ -208,7 +201,7 @@ export default function Companies() {
                           >
                             {isActiveNow ? (
                               <>
-                                <CheckCircle2 size={14} className="text-emerald-600" /> Selected
+                                <CheckCircle2 size={14} className="text-brand-600" /> Selected
                               </>
                             ) : (
                               "Select"
@@ -218,7 +211,7 @@ export default function Companies() {
                         <button onClick={() => startEdit(c)} className="rounded border px-2 py-1">
                           Edit
                         </button>
-                        <button onClick={() => toggleActive(c)} className={`rounded border px-2 py-1 ${c.isActive ? "text-red-600" : "text-emerald-700"}`}>
+                        <button onClick={() => toggleActive(c)} className={`rounded border px-2 py-1 ${c.isActive ? "text-red-600" : "text-brand-700"}`}>
                           {c.isActive ? "Deactivate" : "Activate"}
                         </button>
                       </div>

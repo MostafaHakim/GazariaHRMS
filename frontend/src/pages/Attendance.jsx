@@ -2,7 +2,12 @@ import { useCallback, useEffect, useState } from "react";
 import { useAppDispatch } from "../hooks/useAppDispatch";
 import { useAppSelector } from "../hooks/useAppSelector";
 
-import api from "../services/api";
+import {
+  fetchDevices,
+  testDeviceConnection,
+  syncDeviceLogs,
+} from "../features/devices/deviceSlice";
+import { fetchAttendanceFilterOptions } from "../features/reports/reportSlice";
 
 import {
   fetchAttendanceLogs,
@@ -49,41 +54,25 @@ const Attendance = () => {
   const canManage = role === "ADMIN" || role === "HR";
 
   const [filters, setFilters] = useState(defaultFilters);
-  const [devices, setDevices] = useState([]);
-  const [devicesLoading, setDevicesLoading] = useState(true);
+  const devices = useAppSelector((state) => state.devices.items);
+  const devicesLoading = useAppSelector(
+    (state) => state.devices.loading && state.devices.items.length === 0,
+  );
   const [deviceBusy, setDeviceBusy] = useState("");
   const [deviceNote, setDeviceNote] = useState(null); // { type: 'ok' | 'error', text }
-  const [filterOptions, setFilterOptions] = useState({
-    devices: [],
-    sections: [],
-    departments: [],
-  });
+  const filterOptions = useAppSelector(
+    (state) => state.reports.attendanceFilterOptions,
+  );
 
   // Device / Section / Department ড্রপডাউনের তালিকা
   useEffect(() => {
-    api
-      .get("/attendance/filter-options")
-      .then((res) =>
-        setFilterOptions({
-          devices: res.data.devices || [],
-          sections: res.data.sections || [],
-          departments: res.data.departments || [],
-        }),
-      )
-      .catch(() => {});
-  }, []);
+    dispatch(fetchAttendanceFilterOptions());
+  }, [dispatch]);
 
   // এই কোম্পানির ডিভাইস (সর্বশেষ sync অবস্থাসহ)
-  const loadDevices = useCallback(async () => {
-    try {
-      const res = await api.get("/devices");
-      setDevices(res.data.devices || []);
-    } catch {
-      setDevices([]);
-    } finally {
-      setDevicesLoading(false);
-    }
-  }, []);
+  const loadDevices = useCallback(() => {
+    dispatch(fetchDevices());
+  }, [dispatch]);
 
   const loadLogs = useCallback(
     (page = 1, currentFilters = defaultFilters) => {
@@ -170,14 +159,13 @@ const Attendance = () => {
     setDeviceBusy(device._id);
     setDeviceNote(null);
     try {
-      const res = await api.post(`/devices/${device._id}/test`);
-      const r = res.data;
+      const r = await dispatch(testDeviceConnection(device._id)).unwrap();
       setDeviceNote({
         type: r.ok ? "ok" : "error",
         text: `${device.name}: ${r.message}${r.ms ? ` (${r.ms} ms)` : ""}${r.error ? ` — ${r.error}` : ""}${r.hint ? ` ${r.hint}` : ""}`,
       });
     } catch (e) {
-      setDeviceNote({ type: "error", text: `${device.name}: ${e.response?.data?.message || "পরীক্ষা করা যায়নি"}` });
+      setDeviceNote({ type: "error", text: `${device.name}: ${e || "পরীক্ষা করা যায়নি"}` });
     } finally {
       setDeviceBusy("");
     }
@@ -188,8 +176,8 @@ const Attendance = () => {
     setDeviceBusy(device._id);
     setDeviceNote(null);
     try {
-      const res = await api.post(`/devices/${device._id}/sync`);
-      const r = res.data.result;
+      const data = await dispatch(syncDeviceLogs(device._id)).unwrap();
+      const r = data.result;
       if (r.status === "Failed") {
         setDeviceNote({ type: "error", text: `${device.name}: Sync ব্যর্থ — ${r.error}${r.hint ? ` ${r.hint}` : ""}` });
       } else {
@@ -201,7 +189,7 @@ const Attendance = () => {
         loadHistory();
       }
     } catch (e) {
-      setDeviceNote({ type: "error", text: `${device.name}: ${e.response?.data?.message || "Sync করা যায়নি"}` });
+      setDeviceNote({ type: "error", text: `${device.name}: ${e || "Sync করা যায়নি"}` });
     } finally {
       setDeviceBusy("");
       loadDevices();
@@ -214,7 +202,7 @@ const Attendance = () => {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <Fingerprint className="text-emerald-600" size={25} />
+            <Fingerprint className="text-brand-600" size={25} />
             <h1 className="text-2xl font-bold text-slate-800">
               Attendance Management
             </h1>
@@ -229,7 +217,7 @@ const Attendance = () => {
           <button
             onClick={() => handleSync(false)}
             disabled={syncing}
-            className="flex items-center justify-center gap-2 border border-emerald-600 text-emerald-700 bg-white hover:bg-emerald-50 px-4 py-2.5 rounded-lg font-medium text-sm disabled:opacity-60"
+            className="flex items-center justify-center gap-2 border border-brand-600 text-brand-700 bg-white hover:bg-brand-50 px-4 py-2.5 rounded-lg font-medium text-sm disabled:opacity-60"
           >
             <RefreshCw size={16} className={syncing ? "animate-spin" : ""} />
             Sync All Devices
@@ -237,7 +225,7 @@ const Attendance = () => {
           <button
             onClick={() => handleSync(true)}
             disabled={syncing}
-            className="flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white px-5 py-2.5 rounded-lg font-medium text-sm disabled:opacity-60"
+            className="flex items-center justify-center gap-2 bg-brand-600 hover:bg-brand-700 text-white px-5 py-2.5 rounded-lg font-medium text-sm disabled:opacity-60"
           >
             <RefreshCw size={16} className={syncing ? "animate-spin" : ""} />
             {syncing ? "Synchronizing..." : "Sync + Calculate Today"}
@@ -248,12 +236,12 @@ const Attendance = () => {
       {/* Sync Result */}
       {syncResult && (
         <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-4">
-          <div className="flex items-center gap-2 text-emerald-800 font-semibold">
+          <div className="flex items-center gap-2 text-brand-800 font-semibold">
             <CheckCircle2 size={20} />
             Attendance Sync Completed
           </div>
 
-          <div className="flex flex-wrap gap-5 mt-3 text-sm text-emerald-800">
+          <div className="flex flex-wrap gap-5 mt-3 text-sm text-brand-800">
             <span>Total Devices: {syncResult.summary?.totalDevices ?? 0}</span>
             <span>Success: {syncResult.summary?.success ?? 0}</span>
             <span>Partial: {syncResult.summary?.partial ?? 0}</span>
@@ -261,7 +249,7 @@ const Attendance = () => {
           </div>
 
           {syncResult.results?.map((item) => (
-            <p key={item.deviceId} className="text-xs mt-2 text-emerald-800">
+            <p key={item.deviceId} className="text-xs mt-2 text-brand-800">
               {item.deviceName}: {item.insertedRecords || 0} new,{" "}
               {item.duplicateRecords || 0} duplicate, {item.invalidRecords || 0}{" "}
               invalid
@@ -271,12 +259,12 @@ const Attendance = () => {
           ))}
 
           {syncResult.calculationResults?.length > 0 && (
-            <div className="mt-3 border-t border-emerald-200 pt-3">
-              <p className="text-sm font-medium text-emerald-900">
+            <div className="mt-3 border-t border-brand-200 pt-3">
+              <p className="text-sm font-medium text-brand-900">
                 Daily calculation:
               </p>
               {syncResult.calculationResults.map((c) => (
-                <p key={c.date} className="text-xs mt-1 text-emerald-800">
+                <p key={c.date} className="text-xs mt-1 text-brand-800">
                   {c.date}:{" "}
                   {c.success
                     ? `Processed ${c.processed}, Present ${c.present}, Late ${c.late}, Absent ${c.absent}, Incomplete ${c.incomplete}`

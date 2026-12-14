@@ -1,11 +1,13 @@
 import { useEffect, useState, useCallback } from "react";
 import { Fingerprint, Loader2, Trash2, UploadCloud, CheckCircle2, XCircle } from "lucide-react";
-import api from "../../services/api";
+import { useAppDispatch } from "../../hooks/useAppDispatch";
+import { fetchMachine, pushToMachine, removeFromMachine } from "../../features/employeeProfile/employeeProfileSlice";
 
-const errText = (e) => e?.response?.data?.message || e?.message || "কিছু একটা ভুল হয়েছে";
+const errText = (e) => (typeof e === "string" ? e : null) || e?.response?.data?.message || e?.message || "কিছু একটা ভুল হয়েছে";
 
 // একজন কর্মীকে ফিঙ্গারপ্রিন্ট মেশিনে Add / Update / Delete করার প্যানেল
 function MachinePanel({ employeeId, canManage = true, onChanged }) {
+  const dispatch = useAppDispatch();
   const [devices, setDevices] = useState([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -18,7 +20,7 @@ function MachinePanel({ employeeId, canManage = true, onChanged }) {
     setLoading(true);
     setError("");
     try {
-      const { data } = await api.get(`/employees/${employeeId}/machine`);
+      const data = await dispatch(fetchMachine(employeeId)).unwrap();
       setDevices(data.devices || []);
       setPins((prev) => {
         const next = { ...prev };
@@ -32,10 +34,11 @@ function MachinePanel({ employeeId, canManage = true, onChanged }) {
     } finally {
       setLoading(false);
     }
-  }, [employeeId]);
+  }, [dispatch, employeeId]);
 
   useEffect(() => {
-    load();
+    const t = setTimeout(load, 0);
+    return () => clearTimeout(t);
   }, [load]);
 
   const chosen = devices.filter((d) => selected[d._id]);
@@ -51,9 +54,12 @@ function MachinePanel({ employeeId, canManage = true, onChanged }) {
     setBusy(true);
     setResults(null);
     try {
-      const { data } = await api.post(`/employees/${employeeId}/machine/push`, {
-        devices: chosen.map((d) => ({ deviceId: d._id, deviceUserId: (pins[d._id] || "").trim() })),
-      });
+      const data = await dispatch(
+        pushToMachine({
+          employeeId,
+          body: { devices: chosen.map((d) => ({ deviceId: d._id, deviceUserId: (pins[d._id] || "").trim() })) },
+        }),
+      ).unwrap();
       afterAction(data);
     } catch (e) {
       setError(errText(e));
@@ -68,9 +74,9 @@ function MachinePanel({ employeeId, canManage = true, onChanged }) {
     setBusy(true);
     setResults(null);
     try {
-      const { data } = await api.post(`/employees/${employeeId}/machine/remove`, {
-        devices: chosen.map((d) => d._id),
-      });
+      const data = await dispatch(
+        removeFromMachine({ employeeId, body: { devices: chosen.map((d) => d._id) } }),
+      ).unwrap();
       afterAction(data);
     } catch (e) {
       setError(errText(e));

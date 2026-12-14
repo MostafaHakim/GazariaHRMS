@@ -29,7 +29,6 @@ import {
 
 import EmployeeForm from "../components/employees/EmployeeForm";
 import MachinePanel from "../components/employees/MachinePanel";
-import api from "../services/api";
 
 const Employees = () => {
   const dispatch = useAppDispatch();
@@ -414,7 +413,7 @@ const Employees = () => {
           <button
             disabled={!activeCompanyId}
             onClick={() => setBulkModalOpen(true)}
-            className="flex items-center gap-2 rounded-lg border border-emerald-600 bg-white px-4 py-2.5 text-sm font-medium text-emerald-700 hover:bg-emerald-50"
+            className="flex items-center gap-2 rounded-lg border border-brand-600 bg-white px-4 py-2.5 text-sm font-medium text-brand-700 hover:bg-brand-50"
           >
             <Upload size={18} />
             Bulk Import
@@ -423,7 +422,7 @@ const Employees = () => {
           <button
             disabled={!activeCompanyId}
             onClick={openAddModal}
-            className="flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-emerald-700"
+            className="flex items-center gap-2 rounded-lg bg-brand-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-brand-700"
           >
             <Plus size={18} />
             Add Employee
@@ -456,7 +455,7 @@ const Employees = () => {
 
         <div className="rounded-xl border bg-white p-4">
           <p className="text-sm text-slate-500">Active Employees</p>
-          <h2 className="mt-2 text-2xl font-bold text-emerald-700">
+          <h2 className="mt-2 text-2xl font-bold text-brand-700">
             {stats?.active ?? 0}
           </h2>
         </div>
@@ -484,7 +483,7 @@ const Employees = () => {
                 setPage(1);
               }}
               placeholder="Search ID, name, phone, section..."
-              className="w-full rounded-lg border py-2.5 pl-10 pr-3 text-sm outline-none focus:border-emerald-500"
+              className="w-full rounded-lg border py-2.5 pl-10 pr-3 text-sm outline-none focus:border-brand-500"
             />
           </div>
 
@@ -495,7 +494,7 @@ const Employees = () => {
               setSectionFilter("");
               setPage(1);
             }}
-            className="rounded-lg border px-3 py-2.5 text-sm outline-none focus:border-emerald-500"
+            className="rounded-lg border px-3 py-2.5 text-sm outline-none focus:border-brand-500"
           >
             <option value="">All Departments</option>
             {(departments || []).map((d) => (
@@ -511,7 +510,7 @@ const Employees = () => {
               setSectionFilter(e.target.value);
               setPage(1);
             }}
-            className="rounded-lg border px-3 py-2.5 text-sm outline-none focus:border-emerald-500"
+            className="rounded-lg border px-3 py-2.5 text-sm outline-none focus:border-brand-500"
           >
             <option value="">All Sections</option>
             {(sections || []).map((x) => (
@@ -528,7 +527,7 @@ const Employees = () => {
               setStatusFilter(e.target.value);
               setPage(1);
             }}
-            className="rounded-lg border px-3 py-2.5 text-sm outline-none focus:border-emerald-500"
+            className="rounded-lg border px-3 py-2.5 text-sm outline-none focus:border-brand-500"
           >
             <option value="">All Status</option>
             <option value="Active">Active</option>
@@ -664,7 +663,7 @@ const Employees = () => {
 
                         <button
                           onClick={() => setMachineEmployee(employee)}
-                          className="rounded-lg p-2 text-emerald-600 hover:bg-emerald-50"
+                          className="rounded-lg p-2 text-brand-600 hover:bg-brand-50"
                           title="ফিঙ্গারপ্রিন্ট মেশিনে Add / Update / Delete"
                         >
                           <Fingerprint size={17} />
@@ -814,7 +813,7 @@ const Employees = () => {
               {/* Template Download */}
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-slate-50 p-4">
                 <div className="flex items-center gap-3">
-                  <FileSpreadsheet className="text-emerald-600" size={22} />
+                  <FileSpreadsheet className="text-brand-600" size={22} />
                   <div>
                     <p className="text-sm font-medium text-slate-700">
                       Download CSV Template
@@ -843,7 +842,7 @@ const Employees = () => {
                   type="file"
                   accept=".csv"
                   onChange={handleFileChange}
-                  className="block w-full text-sm text-slate-500 file:mr-4 file:rounded-lg file:border-0 file:bg-emerald-50 file:px-4 file:py-2 file:text-sm file:font-medium file:text-emerald-700 hover:file:bg-emerald-100"
+                  className="block w-full text-sm text-slate-500 file:mr-4 file:rounded-lg file:border-0 file:bg-brand-50 file:px-4 file:py-2 file:text-sm file:font-medium file:text-brand-700 hover:file:bg-brand-100"
                 />
               </div>
 
@@ -947,7 +946,7 @@ const Employees = () => {
                   <button
                     onClick={handleBulkImport}
                     disabled={parsedEmployees.length === 0 || bulkSaving}
-                    className="flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="flex items-center gap-2 rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     {bulkSaving ? (
                       "Importing..."

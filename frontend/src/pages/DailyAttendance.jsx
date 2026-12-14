@@ -121,7 +121,7 @@ const DailyAttendance = () => {
         <div className="flex gap-2">
         <button
           onClick={() => setShowSectionReport((v) => !v)}
-          className={`flex items-center justify-center gap-2 rounded-lg border px-4 py-2.5 text-sm font-medium ${showSectionReport ? "border-emerald-600 bg-emerald-600 text-white" : "border-gray-300 bg-white text-gray-700 hover:bg-gray-50"}`}
+          className={`flex items-center justify-center gap-2 rounded-lg border px-4 py-2.5 text-sm font-medium ${showSectionReport ? "tab-on border-brand-600 bg-brand-600 text-white" : "border-gray-300 bg-white text-gray-700 hover:bg-gray-50"}`}
         >
           Section Report
         </button>
@@ -155,7 +155,7 @@ const DailyAttendance = () => {
               }}
               className={`rounded-full border px-4 py-1.5 text-sm font-medium ${
                 rangeMode === value
-                  ? "border-emerald-600 bg-emerald-600 text-white"
+                  ? "tab-on border-brand-600 bg-brand-600 text-white"
                   : "border-gray-300 bg-white text-gray-700 hover:bg-gray-50"
               }`}
             >
@@ -180,7 +180,7 @@ const DailyAttendance = () => {
                     if (toDate < e.target.value) setToDate(e.target.value);
                     setPage(1);
                   }}
-                  className="w-full rounded-lg border border-gray-300 px-3 py-2.5 outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100"
+                  className="w-full rounded-lg border border-gray-300 px-3 py-2.5 outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-100"
                 />
               </div>
               <div>
@@ -195,7 +195,7 @@ const DailyAttendance = () => {
                     setToDate(e.target.value);
                     setPage(1);
                   }}
-                  className="w-full rounded-lg border border-gray-300 px-3 py-2.5 outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100"
+                  className="w-full rounded-lg border border-gray-300 px-3 py-2.5 outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-100"
                 />
               </div>
             </div>
@@ -215,7 +215,7 @@ const DailyAttendance = () => {
                   type="date"
                   value={date}
                   onChange={(e) => handleDateChange(e.target.value)}
-                  className="w-full rounded-lg border border-gray-300 py-2.5 pl-10 pr-3 outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100"
+                  className="w-full rounded-lg border border-gray-300 py-2.5 pl-10 pr-3 outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-100"
                 />
               </div>
             </div>
@@ -225,7 +225,7 @@ const DailyAttendance = () => {
             <button
               onClick={handleCalculate}
               disabled={(rangeMode ? !fromDate || !toDate : !date) || calculating}
-              className="flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-600 px-4 py-2.5 font-medium text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
+              className="flex w-full items-center justify-center gap-2 rounded-lg bg-brand-600 px-4 py-2.5 font-medium text-white hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-50"
             >
               <Calculator
                 size={18}
@@ -329,7 +329,7 @@ const DailyAttendance = () => {
               }}
               className={`rounded-full border px-4 py-1.5 text-sm font-medium ${
                 status === value
-                  ? "border-emerald-600 bg-emerald-600 text-white"
+                  ? "tab-on border-brand-600 bg-brand-600 text-white"
                   : "border-gray-300 bg-white text-gray-700 hover:bg-gray-50"
               }`}
             >
@@ -348,7 +348,7 @@ const DailyAttendance = () => {
               setSection(e.target.value);
               setPage(1);
             }}
-            className="rounded-lg border border-gray-300 px-3 py-2.5 outline-none focus:border-emerald-600"
+            className="rounded-lg border border-gray-300 px-3 py-2.5 outline-none focus:border-brand-600"
           >
             <option value="">All Sections</option>
             {sections.map((s) => (
@@ -370,7 +370,7 @@ const DailyAttendance = () => {
               value={employeeSearch}
               onChange={(e) => setEmployeeSearch(e.target.value)}
               placeholder="Search Employee ID"
-              className="w-full rounded-lg border border-gray-300 py-2.5 pl-10 pr-3 outline-none focus:border-emerald-600"
+              className="w-full rounded-lg border border-gray-300 py-2.5 pl-10 pr-3 outline-none focus:border-brand-600"
             />
           </div>
 
@@ -380,7 +380,7 @@ const DailyAttendance = () => {
               setStatus(e.target.value);
               setPage(1);
             }}
-            className="rounded-lg border border-gray-300 px-3 py-2.5 outline-none focus:border-emerald-600"
+            className="rounded-lg border border-gray-300 px-3 py-2.5 outline-none focus:border-brand-600"
           >
             <option value="">All Status</option>
             <option value="PRESENT">Present</option>

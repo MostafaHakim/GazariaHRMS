@@ -379,7 +379,7 @@ const DailyAttendanceTable = ({
                 <button
                   type="submit"
                   disabled={saving}
-                  className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+                  className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
                 >
                   {saving ? "Saving..." : "Save Manual Edit"}
                 </button>

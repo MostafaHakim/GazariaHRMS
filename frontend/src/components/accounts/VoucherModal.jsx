@@ -1,6 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
-import api from "../../services/api";
+import { useAppDispatch } from "../../hooks/useAppDispatch";
+import { useAppSelector } from "../../hooks/useAppSelector";
+import {
+  fetchChart,
+  fetchPartyOptions,
+  fetchOpenInvoices,
+  saveVoucher,
+} from "../../features/accounts/accountsSlice";
 import { Modal, Field, Alert, inputCls, btnPrimary, btnGhost, money, today, toInput, errMsg } from "./common";
 
 const TYPES = [
@@ -15,11 +22,13 @@ const blankLine = () => ({ account: "", debit: "", credit: "", note: "" });
 // initial: নতুন ভাউচারের প্রি-ফিল; voucher: PENDING ভাউচার এডিট
 const VoucherModal = ({ initial = {}, voucher = null, onClose, onSaved }) => {
   const editing = !!voucher;
-  const [accounts, setAccounts] = useState([]);
-  const [parties, setParties] = useState([]);
+  const dispatch = useAppDispatch();
+  const chart = useAppSelector((s) => s.accounts.chart);
+  const parties = useAppSelector((s) => s.accounts.partyOptions);
+  const saving = useAppSelector((s) => s.accounts.saving);
+  const accounts = useMemo(() => chart.filter((x) => x.isActive), [chart]);
   const [openInvoices, setOpenInvoices] = useState([]);
   const [error, setError] = useState("");
-  const [saving, setSaving] = useState(false);
 
   const [f, setF] = useState(() => {
     if (voucher) {
@@ -60,10 +69,8 @@ const VoucherModal = ({ initial = {}, voucher = null, onClose, onSaved }) => {
   useEffect(() => {
     (async () => {
       try {
-        const [a, p] = await Promise.all([api.get("/accounts/accounts"), api.get("/accounts/parties")]);
-        const list = a.data.accounts.filter((x) => x.isActive);
-        setAccounts(list);
-        setParties(p.data.parties);
+        const [a] = await Promise.all([dispatch(fetchChart()).unwrap(), dispatch(fetchPartyOptions()).unwrap()]);
+        const list = a.filter((x) => x.isActive);
         // এডিটে Receipt/Payment-এর দুই পাশ লাইন থেকে বের করা
         if (voucher && ["RECEIPT", "PAYMENT"].includes(voucher.type)) {
           const cash = voucher.lines.find((l) => list.find((x) => x._id === l.account?._id)?.cashKind);
@@ -93,15 +100,15 @@ const VoucherModal = ({ initial = {}, voucher = null, onClose, onSaved }) => {
     }
     (async () => {
       try {
-        const { data } = await api.get("/accounts/invoices", {
-          params: { party: f.party, type: f.type === "RECEIPT" ? "SALE" : "PURCHASE", state: "OPEN" },
-        });
-        setOpenInvoices(data.invoices);
+        const invoices = await dispatch(
+          fetchOpenInvoices({ party: f.party, type: f.type === "RECEIPT" ? "SALE" : "PURCHASE", state: "OPEN" }),
+        ).unwrap();
+        setOpenInvoices(invoices);
       } catch {
         setOpenInvoices([]);
       }
     })();
-  }, [f.party, f.type]);
+  }, [dispatch, f.party, f.type]);
 
   const allocTotal = Object.values(f.allocations).reduce((s, v) => s + (Number(v) || 0), 0);
   const jDr = f.lines.reduce((s, l) => s + (Number(l.debit) || 0), 0);
@@ -124,14 +131,11 @@ const VoucherModal = ({ initial = {}, voucher = null, onClose, onSaved }) => {
           .map(([invoice, amount]) => ({ invoice, amount: Number(amount) }));
       }
     }
-    setSaving(true);
     try {
-      const { data } = editing ? await api.put(`/accounts/vouchers/${voucher._id}`, body) : await api.post("/accounts/vouchers", body);
+      const data = await dispatch(saveVoucher({ id: editing ? voucher._id : undefined, body })).unwrap();
       onSaved(data);
     } catch (err) {
       setError(errMsg(err));
-    } finally {
-      setSaving(false);
     }
   };
 
@@ -151,7 +155,7 @@ const VoucherModal = ({ initial = {}, voucher = null, onClose, onSaved }) => {
                 type="button"
                 key={k}
                 onClick={() => setF((s) => ({ ...s, type: k }))}
-                className={`rounded-full border px-4 py-1.5 text-sm font-medium ${f.type === k ? "border-emerald-600 bg-emerald-600 text-white" : "hover:bg-slate-50"}`}
+                className={`rounded-full border px-4 py-1.5 text-sm font-medium ${f.type === k ? "tab-on border-brand-600 bg-brand-600 text-white" : "hover:bg-slate-50"}`}
               >
                 {l}
               </button>
@@ -253,7 +257,7 @@ const VoucherModal = ({ initial = {}, voucher = null, onClose, onSaved }) => {
             </div>
             <div className="flex items-center justify-between text-sm">
               <button type="button" onClick={() => setF((s) => ({ ...s, lines: [...s.lines, blankLine()] }))} className={btnGhost}><Plus size={14} /> Add line</button>
-              <span className={Math.abs(jDr - jCr) < 0.005 && jDr > 0 ? "text-emerald-700" : "text-red-600"}>
+              <span className={Math.abs(jDr - jCr) < 0.005 && jDr > 0 ? "text-brand-700" : "text-red-600"}>
                 Debit {money(jDr)} · Credit {money(jCr)} {Math.abs(jDr - jCr) >= 0.005 && `· diff ${money(jDr - jCr)}`}
               </span>
             </div>

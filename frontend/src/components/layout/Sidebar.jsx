@@ -1,4 +1,5 @@
-import { NavLink } from "react-router-dom";
+import { useState } from "react";
+import { NavLink, useLocation } from "react-router-dom";
 import {
   LayoutDashboard,
   Users,
@@ -8,9 +9,10 @@ import {
   CalendarDays,
   Wallet,
   FileBarChart,
-  X,
   Factory,
   ChevronRight,
+  ChevronDown,
+  ChevronsLeft,
   Fingerprint,
   Router,
   CalendarDaysIcon,
@@ -180,12 +182,6 @@ const menuGroups = [
         roles: ["ADMIN", "HR", "ACCOUNTS"],
       },
       {
-        label: "Expenses",
-        path: "/expenses",
-        icon: Receipt,
-        roles: ["ADMIN", "HR", "ACCOUNTS"],
-      },
-      {
         label: "Payment History",
         path: "/payment-history",
         icon: History,
@@ -274,7 +270,7 @@ const menuGroups = [
   },
 ];
 
-const Sidebar = ({ open, onClose }) => {
+const Sidebar = ({ open, collapsed, onClose, onCollapse }) => {
   const role = useAppSelector((s) => s.auth.user?.role);
   // const groups = menuGroups.map((g) => ({ ...g, items: g.items.filter((item) => (!g.adminOnly && !item.adminOnly) || role === "ADMIN") })).filter((g) => g.items.length > 0);
   const groups = menuGroups
@@ -287,109 +283,57 @@ const Sidebar = ({ open, onClose }) => {
       ),
     }))
     .filter((g) => g.items.length > 0); // খালি গ্রুপ বাদ
+  const onNavigate = onClose;
+  const { pathname } = useLocation();
+  const [opened, setOpened] = useState({});
+
   return (
     <>
       {open && (
-        <button
-          type="button"
-          aria-label="Close sidebar overlay"
-          onClick={onClose}
-          className="fixed inset-0 z-40 bg-black/40 lg:hidden"
-        />
+        <button type="button" aria-label="Close sidebar overlay" onClick={onClose}
+          className="fixed inset-x-0 bottom-0 top-16 z-40 bg-black/40 lg:hidden" />
       )}
 
-      <aside
-        className={`fixed inset-y-0 left-0 z-50 flex w-72 flex-col bg-slate-950 text-slate-300 transition-transform duration-300 lg:translate-x-0 ${
-          open ? "translate-x-0" : "-translate-x-full"
-        }`}
-      >
-        {/* Logo */}
-        <div className="flex h-20 items-center justify-between border-b border-white/10 px-5">
-          <div className="flex items-center gap-3">
-            <div className="rounded-xl bg-emerald-500 p-2.5 text-white">
-              <Factory size={24} />
-            </div>
-
-            <div>
-              <h1 className="text-lg font-bold text-white">GAZARIA</h1>
-              <p className="text-[10px] tracking-[3px] text-emerald-400">
-                HR MANAGEMENT
-              </p>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-lg p-2 hover:bg-white/10 lg:hidden"
-          >
-            <X size={20} />
+      <aside className={`fixed bottom-0 left-0 top-16 z-40 flex w-64 flex-col border-r border-slate-300 bg-white p-2 transition-transform duration-300 print:hidden ${open ? "translate-x-0" : "-translate-x-full"} ${collapsed ? "lg:-translate-x-full" : "lg:translate-x-0"}`}>
+        <div className="flex justify-end">
+          <button type="button" onClick={onCollapse} aria-label="Hide sidebar" className="px-1 text-slate-600 hover:text-brand-700">
+            <ChevronsLeft size={15} />
           </button>
         </div>
 
-        {/* Navigation */}
-        <nav className="flex-1 space-y-7 overflow-y-auto px-4 py-6 overflow-y-auto scrollbar-none">
-          {groups.map((group) => (
-            <div key={group.title}>
-              <p className="mb-3 px-3 text-[10px] font-semibold tracking-[2px] text-slate-500">
-                {group.title}
-              </p>
+        <nav className="side-panel scrollbar-none min-h-0 overflow-y-auto">
+          {groups.map((group) => {
+            const hasActive = group.items.some((item) => item.path === pathname);
+            const expanded = opened[group.title] ?? hasActive;
+            return (
+              <div key={group.title}>
+                <button type="button" aria-expanded={expanded}
+                  onClick={() => setOpened((o) => ({ ...o, [group.title]: !expanded }))}
+                  className={`side-row w-full font-bold ${hasActive ? "text-brand-700" : "text-slate-800"}`}>
+                  <span className="capitalize">{group.title.toLowerCase()}</span>
+                  {expanded ? <ChevronDown size={15} /> : <ChevronRight size={15} />}
+                </button>
 
-              <div className="space-y-1">
-                {group.items.map((item) => {
+                {expanded && group.items.map((item) => {
                   const Icon = item.icon;
-
+                  const label = (
+                    <span className="flex items-center gap-2"><Icon size={15} />{item.label}</span>
+                  );
                   if (item.disabled) {
-                    return (
-                      <div
-                        key={item.label}
-                        className="flex cursor-not-allowed items-center justify-between rounded-lg px-3 py-3 text-sm text-slate-500"
-                        title="Coming soon"
-                      >
-                        <span className="flex items-center gap-3">
-                          <Icon size={18} />
-                          {item.label}
-                        </span>
-                        <span className="text-[9px]">SOON</span>
-                      </div>
-                    );
+                    return <div key={item.label} className="side-row side-sub cursor-not-allowed text-slate-400" title="Coming soon">{label}</div>;
                   }
-
                   return (
-                    <NavLink
-                      key={item.path}
-                      to={item.path}
-                      onClick={onClose}
-                      className={({ isActive }) =>
-                        `flex items-center justify-between rounded-lg px-3 py-3 text-sm transition ${
-                          isActive
-                            ? "bg-emerald-500 font-medium text-white shadow-lg shadow-emerald-950/30"
-                            : "text-slate-400 hover:bg-white/5 hover:text-white"
-                        }`
-                      }
-                    >
-                      <span className="flex items-center gap-3">
-                        <Icon size={18} />
-                        {item.label}
-                      </span>
-                      <ChevronRight size={15} />
+                    <NavLink key={item.path} to={item.path} end onClick={onNavigate}
+                      className={({ isActive }) => `side-row side-sub ${isActive ? "font-bold text-brand-700" : "text-slate-700"}`}>
+                      {label}
+                      {item.path === pathname && <ChevronRight size={14} />}
                     </NavLink>
                   );
                 })}
               </div>
-            </div>
-          ))}
+            );
+          })}
         </nav>
-
-        {/* Footer */}
-        <div className="border-t border-white/10 p-4">
-          <div className="rounded-xl bg-white/5 p-3">
-            <p className="text-xs font-medium text-white">
-              Gazaria Elastic Industries
-            </p>
-            <p className="mt-1 text-[10px] text-slate-500">HRMS Version 2.0</p>
-          </div>
-        </div>
       </aside>
     </>
   );

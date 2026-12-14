@@ -71,7 +71,48 @@ export const deletePayroll = createAsyncThunk(
   },
 );
 
+export const fetchGroupPayroll = createAsyncThunk(
+  "payroll/fetchGroupPayroll",
+  async (month, { rejectWithValue }) => {
+    try {
+      const { data } = await api.get("/payroll/group-summary", { params: { month } });
+      return data;
+    } catch (error) {
+      return rejectWithValue(errMsg(error, "Group report could not be loaded"));
+    }
+  },
+);
+
+// Excel ডাউনলোড — ব্লব Redux-এ রাখা যায় না, তাই ডাউনলোডটা thunk-এর ভেতরেই হয়
+export const exportPayroll = createAsyncThunk(
+  "payroll/exportPayroll",
+  async ({ params, fallbackName }, { rejectWithValue }) => {
+    try {
+      const res = await api.get("/payroll/export", { params, responseType: "blob" });
+      const cd = res.headers["content-disposition"] || "";
+      const name = /filename="?([^"]+)"?/.exec(cd)?.[1] || fallbackName;
+      const url = URL.createObjectURL(res.data);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = name;
+      a.click();
+      URL.revokeObjectURL(url);
+      return true;
+    } catch (err) {
+      let msg = "Export failed";
+      try {
+        msg = JSON.parse(await err.response.data.text()).message || msg;
+      } catch {
+        /* ignore */
+      }
+      return rejectWithValue(msg);
+    }
+  },
+);
+
 const initialState = {
+  groupReport: null,
+  groupLoading: false,
   run: null,
   lines: [],
   summary: null,
@@ -91,12 +132,26 @@ const payrollSlice = createSlice({
   name: "payroll",
   initialState,
   reducers: {
+    clearGroupReport: (state) => {
+      state.groupReport = null;
+    },
     clearPayrollNotice: (state) => {
       state.error = null;
       state.message = null;
     },
   },
   extraReducers: (builder) => {
+    builder
+      .addCase(fetchGroupPayroll.pending, (state) => {
+        state.groupLoading = true;
+      })
+      .addCase(fetchGroupPayroll.fulfilled, (state, action) => {
+        state.groupReport = action.payload;
+        state.groupLoading = false;
+      })
+      .addCase(fetchGroupPayroll.rejected, (state) => {
+        state.groupLoading = false;
+      });
     builder
       .addCase(fetchPayroll.pending, (state) => {
         state.loading = true;
@@ -158,5 +213,5 @@ const payrollSlice = createSlice({
   },
 });
 
-export const { clearPayrollNotice } = payrollSlice.actions;
+export const { clearPayrollNotice, clearGroupReport } = payrollSlice.actions;
 export default payrollSlice.reducer;

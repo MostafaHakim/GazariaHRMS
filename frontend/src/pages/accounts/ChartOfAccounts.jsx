@@ -1,13 +1,18 @@
 import { useEffect, useState } from "react";
 import { Plus, Pencil } from "lucide-react";
-import api from "../../services/api";
+import { useAppSelector } from "../../hooks/useAppSelector";
+import { useAppDispatch } from "../../hooks/useAppDispatch";
+import {
+  fetchChart, saveAccount,
+} from "../../features/accounts/accountsSlice";
 import { PageHeader, Alert, Modal, Field, Badge, inputCls, btnPrimary, btnGhost, th, td, money, errMsg } from "../../components/accounts/common";
 
 const TYPES = ["ASSET", "LIABILITY", "EQUITY", "INCOME", "EXPENSE"];
 const empty = { code: "", name: "", type: "EXPENSE", group: "", cashKind: "", cashFlowClass: "OPERATING", openingBalance: "", accountNumber: "" };
 
 const ChartOfAccounts = () => {
-  const [rows, setRows] = useState([]);
+  const dispatch = useAppDispatch();
+  const rows = useAppSelector((s) => s.accounts.chart);
   const [modal, setModal] = useState(null);
   const [f, setF] = useState(empty);
   const [error, setError] = useState("");
@@ -15,11 +20,12 @@ const ChartOfAccounts = () => {
 
   const load = async () => {
     try {
-      const { data } = await api.get("/accounts/accounts");
-      setRows(data.accounts);
+      await dispatch(fetchChart()).unwrap();
     } catch (e) { setError(errMsg(e)); }
   };
-  useEffect(() => { load(); }, []);
+  useEffect(() => {
+    dispatch(fetchChart()).unwrap().catch((e) => setError(errMsg(e)));
+  }, [dispatch]);
 
   const openNew = () => { setF(empty); setModal({}); setError(""); };
   const openEdit = (a) => {
@@ -32,13 +38,12 @@ const ChartOfAccounts = () => {
     e.preventDefault();
     try {
       const body = { ...f, cashKind: f.cashKind || null, openingBalance: Number(f.openingBalance) || 0 };
-      if (modal._id) await api.put(`/accounts/accounts/${modal._id}`, body);
-      else await api.post("/accounts/accounts", body);
+      await dispatch(saveAccount({ id: modal._id, body })).unwrap();
       setModal(null); setMsg("Saved"); load();
     } catch (err) { setError(errMsg(err)); }
   };
   const toggle = async (a) => {
-    try { await api.put(`/accounts/accounts/${a._id}`, { isActive: !a.isActive }); load(); } catch (err) { setError(errMsg(err)); }
+    try { await dispatch(saveAccount({ id: a._id, body: { isActive: !a.isActive } })).unwrap(); load(); } catch (err) { setError(errMsg(err)); }
   };
 
   return (

@@ -1,7 +1,15 @@
 import { useCallback, useEffect, useState } from "react";
 import { Router, Plus, RefreshCw, Save, Power, Link2, Plug, Loader2, Download } from "lucide-react";
-import api from "../services/api";
 import { useAppSelector } from "../hooks/useAppSelector";
+import { useAppDispatch } from "../hooks/useAppDispatch";
+import {
+  fetchDevices,
+  saveDevice,
+  testDeviceConnection,
+  syncDeviceLogs,
+  mapDeviceEmployee,
+  disableDevice,
+} from "../features/devices/deviceSlice";
 import { getDeviceState, toneClasses, formatDhaka } from "../utils/deviceStatus";
 
 const empty = {
@@ -19,16 +27,17 @@ const empty = {
 const inputClass = "mt-1 w-full rounded-lg border px-3 py-2";
 
 export default function Devices() {
+  const dispatch = useAppDispatch();
   const role = useAppSelector((s) => s.auth.user?.role);
   const canManage = role === "ADMIN" || role === "HR";
   const { companies, activeCompanyId } = useAppSelector((s) => s.company);
   const activeCompany = companies.find((c) => String(c._id) === String(activeCompanyId));
 
-  const [devices, setDevices] = useState([]);
+  const devices = useAppSelector((s) => s.devices.items);
+  const loading = useAppSelector((s) => s.devices.loading);
+  const busy = useAppSelector((s) => s.devices.saving);
   const [form, setForm] = useState(empty);
   const [editing, setEditing] = useState("");
-  const [loading, setLoading] = useState(true);
-  const [busy, setBusy] = useState(false);
   const [rowBusy, setRowBusy] = useState("");
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
@@ -36,40 +45,33 @@ export default function Devices() {
   const isAdms = form.protocol === "ADMS";
 
   const load = useCallback(async () => {
-    setLoading(true);
     try {
-      const r = await api.get("/devices");
-      setDevices(r.data.devices || []);
+      await dispatch(fetchDevices()).unwrap();
       setError("");
     } catch (e) {
-      setError(e.response?.data?.message || "ডিভাইস লোড করা যায়নি");
-    } finally {
-      setLoading(false);
+      setError(e || "ডিভাইস লোড করা যায়নি");
     }
-  }, []);
+  }, [dispatch]);
 
   useEffect(() => {
-    load();
+    const t = setTimeout(load, 0);
+    return () => clearTimeout(t);
   }, [load]);
 
   const setField = (key, value) => setForm((v) => ({ ...v, [key]: value }));
 
   const save = async (e) => {
     e.preventDefault();
-    setBusy(true);
     setMessage("");
     setError("");
     try {
-      if (editing) await api.put(`/devices/${editing}`, form);
-      else await api.post("/devices", form);
+      await dispatch(saveDevice({ id: editing, form })).unwrap();
       setForm(empty);
       setEditing("");
       setMessage("ডিভাইস সংরক্ষণ হয়েছে");
       await load();
     } catch (err) {
-      setError(err.response?.data?.message || "সংরক্ষণ করা যায়নি");
-    } finally {
-      setBusy(false);
+      setError(err || "সংরক্ষণ করা যায়নি");
     }
   };
 
@@ -89,14 +91,14 @@ export default function Devices() {
     setMessage("");
     setError("");
     try {
-      const { data } = await api.post(`/devices/${d._id}/test`);
+      const data = await dispatch(testDeviceConnection(d._id)).unwrap();
       const text = `${d.name}: ${data.message}${data.ms ? ` (${data.ms} ms)` : ""}${
         data.info?.logCounts !== undefined ? ` — ডিভাইসে ${data.info.logCounts} টি punch আছে` : ""
       }`;
       if (data.ok) setMessage(text);
       else setError(`${text}${data.error ? ` — ${data.error}` : ""}${data.hint ? ` ${data.hint}` : ""}`);
     } catch (err) {
-      setError(err.response?.data?.message || "পরীক্ষা করা যায়নি");
+      setError(err || "পরীক্ষা করা যায়নি");
     } finally {
       setRowBusy("");
     }
@@ -107,12 +109,12 @@ export default function Devices() {
     setMessage("");
     setError("");
     try {
-      const { data } = await api.post(`/devices/${d._id}/sync`);
+      const data = await dispatch(syncDeviceLogs(d._id)).unwrap();
       const r = data.result;
       if (r.status === "Failed") setError(`${d.name}: Sync ব্যর্থ — ${r.error}${r.hint ? ` ${r.hint}` : ""}`);
       else setMessage(`${d.name}: ${r.insertedRecords || 0} টি নতুন punch, ${r.duplicateRecords || 0} টি duplicate`);
     } catch (err) {
-      setError(err.response?.data?.message || "Sync করা যায়নি");
+      setError(err || "Sync করা যায়নি");
     } finally {
       setRowBusy("");
       load();
@@ -125,20 +127,20 @@ export default function Devices() {
     const deviceUserId = window.prompt("ডিভাইসের User ID / PIN লিখুন");
     if (!deviceUserId) return;
     try {
-      await api.post(`/devices/${d._id}/map-employee`, { employeeId, deviceUserId });
+      await dispatch(mapDeviceEmployee({ id: d._id, employeeId, deviceUserId })).unwrap();
       setMessage(`${employeeId} এর Device Mapping সংরক্ষিত হয়েছে`);
     } catch (err) {
-      setError(err.response?.data?.message || "Mapping করা যায়নি");
+      setError(err || "Mapping করা যায়নি");
     }
   };
 
   const disable = async (id) => {
     if (!window.confirm("এই ডিভাইসটি Disable করবেন?")) return;
     try {
-      await api.delete(`/devices/${id}`);
+      await dispatch(disableDevice(id)).unwrap();
       await load();
     } catch (err) {
-      setError(err.response?.data?.message || "Disable করা যায়নি");
+      setError(err || "Disable করা যায়নি");
     }
   };
 
@@ -298,7 +300,7 @@ export default function Devices() {
                             <button
                               onClick={() => syncDevice(d)}
                               disabled={isRowBusy}
-                              className="inline-flex items-center gap-1 rounded border border-emerald-600 px-2 py-1 text-emerald-700 disabled:opacity-60"
+                              className="inline-flex items-center gap-1 rounded border border-brand-600 px-2 py-1 text-brand-700 disabled:opacity-60"
                               title="শুধু এই ডিভাইস থেকে punch আনুন"
                             >
                               <Download size={14} /> Sync

@@ -1,6 +1,12 @@
 import { Component, useEffect, useRef, useState } from "react";
-import api from "../../services/api";
 import { useAppSelector } from "../../hooks/useAppSelector";
+import { useAppDispatch } from "../../hooks/useAppDispatch";
+import {
+  fetchChart,
+  fetchBudget,
+  fetchAccountReport,
+  saveAccountBudget,
+} from "../../features/accounts/accountsSlice";
 import {
   Alert,
   Field,
@@ -67,6 +73,7 @@ const AccountsReports = () => {
         (c) => String(c._id) === s.company.activeCompanyId,
       )?.name || "",
   );
+  const dispatch = useAppDispatch();
   const [tab, setTab] = useState("cash-book");
   const [accounts, setAccounts] = useState([]);
   const [f, setF] = useState({
@@ -94,15 +101,15 @@ const AccountsReports = () => {
   useEffect(() => {
     (async () => {
       try {
-        const { data: d } = await api.get("/accounts/accounts");
-        const list = d.accounts.filter((a) => a.isActive);
+        const d = await dispatch(fetchChart()).unwrap();
+        const list = d.filter((a) => a.isActive);
         setAccounts(list);
         setF((s) => ({ ...s, ledgerAccount: list[0]?._id || "" }));
       } catch (e) {
         setError(errMsg(e));
       }
     })();
-  }, []);
+  }, [dispatch]);
 
   const load = async () => {
     const my = ++reqId.current;
@@ -136,17 +143,13 @@ const AccountsReports = () => {
         params = { type: f.agingType, asOf: f.asOf };
       }
       if (tab === "budget") {
-        const { data: d } = await api.get("/accounts/budget", {
-          params: { month: f.month },
-        });
+        const d = await dispatch(fetchBudget({ month: f.month })).unwrap();
         setData(d);
         setBudgetEdit(
           Object.fromEntries(A(d.rows).map((r) => [r.account, r.budget || ""])),
         );
       } else {
-        const { data: d } = await api.get(`/accounts/reports/${url}`, {
-          params,
-        });
+        const d = await dispatch(fetchAccountReport({ url, params })).unwrap();
         setData(d);
       }
     } catch (e) {
@@ -162,13 +165,15 @@ const AccountsReports = () => {
 
   const saveBudget = async () => {
     try {
-      await api.put("/accounts/budget", {
-        month: f.month,
-        items: Object.entries(budgetEdit).map(([account, amount]) => ({
-          account,
-          amount: Number(amount) || 0,
-        })),
-      });
+      await dispatch(
+        saveAccountBudget({
+          month: f.month,
+          items: Object.entries(budgetEdit).map(([account, amount]) => ({
+            account,
+            amount: Number(amount) || 0,
+          })),
+        }),
+      ).unwrap();
       setMsg("Budget saved");
       load();
     } catch (e) {
@@ -781,7 +786,7 @@ const AccountsReports = () => {
                   </td>
                   <R>{money(r.actual)}</R>
                   <td
-                    className={`${td} text-right tabular-nums ${r.variance < 0 ? "text-red-600" : "text-emerald-700"}`}
+                    className={`${td} text-right tabular-nums ${r.variance < 0 ? "text-red-600" : "text-brand-700"}`}
                   >
                     {money(r.variance)}
                   </td>
@@ -817,7 +822,7 @@ const AccountsReports = () => {
           <button
             key={k}
             onClick={() => setTab(k)}
-            className={`rounded-full border px-4 py-1.5 text-sm font-medium ${tab === k ? "border-emerald-600 bg-emerald-600 text-white" : "bg-white hover:bg-slate-50"}`}
+            className={`rounded-full border px-4 py-1.5 text-sm font-medium ${tab === k ? "tab-on border-brand-600 bg-brand-600 text-white" : "bg-white hover:bg-slate-50"}`}
           >
             {l}
           </button>

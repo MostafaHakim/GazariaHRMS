@@ -37,7 +37,7 @@ const Login = () => {
   };
 
   const inputClass =
-    "w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-800 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20";
+    "w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-800 outline-none transition focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20";
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-gray-200 p-4">
@@ -47,7 +47,7 @@ const Login = () => {
             <img src={Logo} alt="" />
           </div>
           <div>
-            <h1 className="text-2xl font-bold text-emerald-500">GAZARIA</h1>
+            <h1 className="text-2xl font-bold text-brand-500">GAZARIA</h1>
             <p className="text-[11px] tracking-[3px] text-orange-950">
               HR MANAGEMENT
             </p>
@@ -121,7 +121,7 @@ const Login = () => {
           <button
             type="submit"
             disabled={loading || !form.username || !form.password}
-            className="flex w-full items-center justify-center gap-2 rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
+            className="flex w-full items-center justify-center gap-2 rounded-lg bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {loading ? (
               <Loader2 size={17} className="animate-spin" />

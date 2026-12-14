@@ -7,10 +7,14 @@ import {
   Building2,
   AlertTriangle,
 } from "lucide-react";
-import api from "../services/api";
+import SectionDailyReport from "../components/reports/SectionDailyReport";
 import { useAppDispatch } from "../hooks/useAppDispatch";
 import { useAppSelector } from "../hooks/useAppSelector";
 import { fetchDepartments } from "../features/departments/departmentSlice";
+import {
+  fetchDepartmentSheet,
+  fetchOtLateReport,
+} from "../features/reports/reportSlice";
 
 const formatDuration = (minutes = 0) => {
   const h = Math.floor(minutes / 60);
@@ -64,6 +68,7 @@ const getCurrentMonth = () => {
 };
 
 const TAB = {
+  SECTION: "section",
   DEPT: "department",
   OT: "ot",
   LATE: "late",
@@ -73,51 +78,38 @@ const Reports = () => {
   const dispatch = useAppDispatch();
   const departments = useAppSelector((s) => s.departments.departments) || [];
 
-  const [tab, setTab] = useState(TAB.DEPT);
+  const [tab, setTab] = useState(TAB.SECTION);
   const [date, setDate] = useState(getToday());
   const [month, setMonth] = useState(getCurrentMonth());
   const [department, setDepartment] = useState("");
-  const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [deptData, setDeptData] = useState(null);
-  const [otLateData, setOtLateData] = useState(null);
+  const deptData = useAppSelector((s) => s.reports.deptSheet);
+  const otLateData = useAppSelector((s) => s.reports.otLate);
+  const deptLoading = useAppSelector((s) => s.reports.deptLoading);
+  const otLateLoading = useAppSelector((s) => s.reports.otLateLoading);
+  const loading = deptLoading || otLateLoading;
 
   useEffect(() => {
     dispatch(fetchDepartments({ status: "active" }));
   }, [dispatch]);
 
   const loadDeptSheet = async () => {
-    setLoading(true);
     setError("");
     try {
-      const res = await api.get("/daily-attendance/department-sheet", {
-        params: {
-          date,
-          ...(department ? { department } : {}),
-        },
-      });
-      setDeptData(res.data);
+      await dispatch(
+        fetchDepartmentSheet({ date, ...(department ? { department } : {}) }),
+      ).unwrap();
     } catch (err) {
-      setError(err.response?.data?.message || err.message);
-      setDeptData(null);
-    } finally {
-      setLoading(false);
+      setError(err);
     }
   };
 
   const loadOtLate = async (type) => {
-    setLoading(true);
     setError("");
     try {
-      const res = await api.get("/daily-attendance/ot-late-report", {
-        params: { month, type },
-      });
-      setOtLateData(res.data);
+      await dispatch(fetchOtLateReport({ month, type })).unwrap();
     } catch (err) {
-      setError(err.response?.data?.message || err.message);
-      setOtLateData(null);
-    } finally {
-      setLoading(false);
+      setError(err);
     }
   };
 
@@ -200,18 +192,14 @@ const Reports = () => {
             r.presentDays,
           ],
     );
-    downloadCSV(
-      `${isOt ? "ot" : "late"}-report-${month}.csv`,
-      headers,
-      rows,
-    );
+    downloadCSV(`${isOt ? "ot" : "late"}-report-${month}.csv`, headers, rows);
   };
 
   return (
     <div className="space-y-6">
       <div>
         <h1 className="flex items-center gap-2 text-2xl font-bold text-slate-800">
-          <FileBarChart className="text-emerald-600" size={26} />
+          <FileBarChart className="text-brand-600" size={26} />
           Reports
         </h1>
         <p className="mt-1 text-sm text-slate-500">
@@ -222,10 +210,21 @@ const Reports = () => {
       {/* Tabs */}
       <div className="flex flex-wrap gap-2">
         <button
+          onClick={() => setTab(TAB.SECTION)}
+          className={`flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium ${
+            tab === TAB.SECTION
+              ? "tab-on bg-brand-600 text-white"
+              : "border bg-white text-slate-700 hover:bg-slate-50"
+          }`}
+        >
+          <Building2 size={16} />
+          Section Daily Report
+        </button>
+        <button
           onClick={() => setTab(TAB.DEPT)}
           className={`flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium ${
             tab === TAB.DEPT
-              ? "bg-emerald-600 text-white"
+              ? "tab-on bg-brand-600 text-white"
               : "border bg-white text-slate-700 hover:bg-slate-50"
           }`}
         >
@@ -236,7 +235,7 @@ const Reports = () => {
           onClick={() => setTab(TAB.OT)}
           className={`flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium ${
             tab === TAB.OT
-              ? "bg-emerald-600 text-white"
+              ? "tab-on bg-brand-600 text-white"
               : "border bg-white text-slate-700 hover:bg-slate-50"
           }`}
         >
@@ -247,7 +246,7 @@ const Reports = () => {
           onClick={() => setTab(TAB.LATE)}
           className={`flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium ${
             tab === TAB.LATE
-              ? "bg-emerald-600 text-white"
+              ? "tab-on bg-brand-600 text-white"
               : "border bg-white text-slate-700 hover:bg-slate-50"
           }`}
         >
@@ -256,76 +255,80 @@ const Reports = () => {
         </button>
       </div>
 
+      {tab === TAB.SECTION && <SectionDailyReport />}
+
       {/* Filters */}
-      <div className="flex flex-wrap items-end gap-3 rounded-xl border bg-white p-4">
-        {tab === TAB.DEPT ? (
-          <>
+      {tab !== TAB.SECTION && (
+        <div className="flex flex-wrap items-end gap-3 rounded-xl border bg-white p-4">
+          {tab === TAB.DEPT ? (
+            <>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-600">
+                  Date
+                </label>
+                <input
+                  type="date"
+                  value={date}
+                  onChange={(e) => setDate(e.target.value)}
+                  className="rounded-lg border px-3 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-600">
+                  Department
+                </label>
+                <select
+                  value={department}
+                  onChange={(e) => setDepartment(e.target.value)}
+                  className="rounded-lg border px-3 py-2 text-sm"
+                >
+                  <option value="">All Departments</option>
+                  {departments.map((d) => (
+                    <option key={d._id} value={d._id}>
+                      {d.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </>
+          ) : (
             <div>
               <label className="mb-1 block text-xs font-medium text-slate-600">
-                Date
+                Month
               </label>
               <input
-                type="date"
-                value={date}
-                onChange={(e) => setDate(e.target.value)}
+                type="month"
+                value={month}
+                onChange={(e) => setMonth(e.target.value)}
                 className="rounded-lg border px-3 py-2 text-sm"
               />
             </div>
-            <div>
-              <label className="mb-1 block text-xs font-medium text-slate-600">
-                Department
-              </label>
-              <select
-                value={department}
-                onChange={(e) => setDepartment(e.target.value)}
-                className="rounded-lg border px-3 py-2 text-sm"
-              >
-                <option value="">All Departments</option>
-                {departments.map((d) => (
-                  <option key={d._id} value={d._id}>
-                    {d.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </>
-        ) : (
-          <div>
-            <label className="mb-1 block text-xs font-medium text-slate-600">
-              Month
-            </label>
-            <input
-              type="month"
-              value={month}
-              onChange={(e) => setMonth(e.target.value)}
-              className="rounded-lg border px-3 py-2 text-sm"
-            />
-          </div>
-        )}
+          )}
 
-        <button
-          onClick={handleLoad}
-          disabled={loading}
-          className="flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
-        >
-          <Search size={16} />
-          {loading ? "Loading..." : "Load Report"}
-        </button>
-
-        {((tab === TAB.DEPT && deptData?.departments?.length) ||
-          ((tab === TAB.OT || tab === TAB.LATE) &&
-            otLateData?.data?.length)) && (
           <button
-            onClick={tab === TAB.DEPT ? exportDeptCSV : exportOtLateCSV}
-            className="flex items-center gap-2 rounded-lg border px-4 py-2 text-sm hover:bg-slate-50"
+            onClick={handleLoad}
+            disabled={loading}
+            className="flex items-center gap-2 rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
           >
-            <Download size={16} />
-            Export CSV
+            <Search size={16} />
+            {loading ? "Loading..." : "Load Report"}
           </button>
-        )}
-      </div>
 
-      {error && (
+          {((tab === TAB.DEPT && deptData?.departments?.length) ||
+            ((tab === TAB.OT || tab === TAB.LATE) &&
+              otLateData?.data?.length)) && (
+            <button
+              onClick={tab === TAB.DEPT ? exportDeptCSV : exportOtLateCSV}
+              className="flex items-center gap-2 rounded-lg border px-4 py-2 text-sm hover:bg-slate-50"
+            >
+              <Download size={16} />
+              Export CSV
+            </button>
+          )}
+        </div>
+      )}
+
+      {tab !== TAB.SECTION && error && (
         <div className="rounded-lg bg-red-50 p-3 text-sm text-red-700">
           {error}
         </div>
@@ -466,7 +469,7 @@ const Reports = () => {
                     {tab === TAB.OT ? (
                       <>
                         <td className="p-3">{r.otDays}</td>
-                        <td className="p-3 font-medium text-emerald-700">
+                        <td className="p-3 font-medium text-brand-700">
                           {formatDuration(r.totalOvertimeMinutes)}
                         </td>
                       </>

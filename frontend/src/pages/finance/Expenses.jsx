@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { Plus, RefreshCw, Receipt, X } from "lucide-react";
-import api from "../../services/api";
 import { useAppSelector } from "../../hooks/useAppSelector";
+import { useAppDispatch } from "../../hooks/useAppDispatch";
+import { fetchExpenses, createExpense } from "../../features/finance/financeSlice";
 const input =
-  "w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-emerald-500";
+  "w-full rounded-lg border border-slate-300 px-3 py-2 text-sm outline-none focus:border-brand-500";
 const blank = {
   date: new Date().toISOString().slice(0, 10),
   category: "",
@@ -21,49 +22,41 @@ const money = (v) =>
 export default function Expenses() {
   const role = useAppSelector((s) => s.auth.user?.role);
   const canWrite = role !== "HR";
-  const [rows, setRows] = useState([]),
-    [loading, setLoading] = useState(true),
-    [error, setError] = useState(""),
+  const dispatch = useAppDispatch();
+  const rows = useAppSelector((s) => s.finance.expenses),
+    loading = useAppSelector((s) => s.finance.expensesLoading),
+    saving = useAppSelector((s) => s.finance.expensesSaving);
+  const [error, setError] = useState(""),
     [open, setOpen] = useState(false),
     [form, setForm] = useState(blank),
-    [saving, setSaving] = useState(false),
     [from, setFrom] = useState(""),
     [to, setTo] = useState("");
   const load = useCallback(async () => {
     setError("");
-    setLoading(true);
     try {
-      const { data } = await api.get("/finance/expenses", {
-        params: { ...(from ? { from } : {}), ...(to ? { to } : {}) },
-      });
-      setRows(data.expenses || []);
+      await dispatch(
+        fetchExpenses({ ...(from ? { from } : {}), ...(to ? { to } : {}) }),
+      ).unwrap();
     } catch (e) {
-      setError(
-        e.response?.data?.message || "Expense list could not be loaded.",
-      );
-    } finally {
-      setLoading(false);
+      setError(e || "Expense list could not be loaded.");
     }
-  }, [from, to]);
+  }, [dispatch, from, to]);
   useEffect(() => {
-    load();
+    const t = setTimeout(load, 0);
+    return () => clearTimeout(t);
   }, [load]);
   const submit = async (e) => {
     e.preventDefault();
-    setSaving(true);
     setError("");
     try {
-      await api.post("/finance/expenses", {
-        ...form,
-        amount: Number(form.amount),
-      });
+      await dispatch(
+        createExpense({ ...form, amount: Number(form.amount) }),
+      ).unwrap();
       setForm(blank);
       setOpen(false);
       await load();
-    } catch (e) {
-      setError(e.response?.data?.message || "Expense could not be saved.");
-    } finally {
-      setSaving(false);
+    } catch (err) {
+      setError(err || "Expense could not be saved.");
     }
   };
   const total = rows
@@ -87,7 +80,7 @@ export default function Expenses() {
               setForm(blank);
               setOpen(true);
             }}
-            className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white"
+            className="inline-flex items-center gap-2 rounded-lg bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white"
           >
             <Plus size={17} /> Add Expense
           </button>
@@ -107,7 +100,7 @@ export default function Expenses() {
           <p className="text-xs text-slate-500">
             Recorded Total (excluding void)
           </p>
-          <p className="mt-1 text-2xl font-bold text-emerald-700">
+          <p className="mt-1 text-2xl font-bold text-brand-700">
             {money(total)}
           </p>
         </div>
@@ -291,7 +284,7 @@ export default function Expenses() {
               </button>
               <button
                 disabled={saving}
-                className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+                className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
               >
                 {saving ? "Saving..." : "Save Expense"}
               </button>

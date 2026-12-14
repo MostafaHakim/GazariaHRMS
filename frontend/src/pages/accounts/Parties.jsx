@@ -1,12 +1,17 @@
 import { useEffect, useState } from "react";
 import { Plus, Pencil, BookOpen, Search } from "lucide-react";
-import api from "../../services/api";
+import { useAppSelector } from "../../hooks/useAppSelector";
+import { useAppDispatch } from "../../hooks/useAppDispatch";
+import {
+  fetchParties, saveParty, fetchPartyLedger,
+} from "../../features/accounts/accountsSlice";
 import { PageHeader, Alert, Modal, Field, Badge, ReportBox, exportExcel, inputCls, btnPrimary, btnGhost, th, td, money, fmtDate, monthStart, today, errMsg } from "../../components/accounts/common";
 
 const empty = { name: "", type: "CUSTOMER", phone: "", address: "", openingBalance: "" };
 
 const Parties = () => {
-  const [rows, setRows] = useState([]);
+  const dispatch = useAppDispatch();
+  const rows = useAppSelector((s) => s.accounts.parties);
   const [search, setSearch] = useState("");
   const [modal, setModal] = useState(null);
   const [f, setF] = useState(empty);
@@ -16,8 +21,7 @@ const Parties = () => {
 
   const load = async () => {
     try {
-      const { data } = await api.get("/accounts/parties", { params: { search, active: "all" } });
-      setRows(data.parties);
+      await dispatch(fetchParties({ search, active: "all" })).unwrap();
     } catch (e) { setError(errMsg(e)); }
   };
   useEffect(() => { const t = setTimeout(load, 250); return () => clearTimeout(t); /* eslint-disable-next-line */ }, [search]);
@@ -27,14 +31,14 @@ const Parties = () => {
     e.preventDefault();
     try {
       const body = { ...f, openingBalance: Number(f.openingBalance) || 0 };
-      if (modal._id) await api.put(`/accounts/parties/${modal._id}`, body); else await api.post("/accounts/parties", body);
+      await dispatch(saveParty({ id: modal._id, body })).unwrap();
       setModal(null); load();
     } catch (err) { setError(errMsg(err)); }
   };
 
   const openLedger = async (p, r = range) => {
     try {
-      const { data } = await api.get("/accounts/reports/party-ledger", { params: { party: p._id, ...r } });
+      const data = await dispatch(fetchPartyLedger({ party: p._id, ...r })).unwrap();
       setLedger({ party: p, data });
     } catch (e) { setError(errMsg(e)); }
   };
@@ -61,7 +65,7 @@ const Parties = () => {
                 <td className={td}>{p.phone}</td>
                 <td className={`${td} text-right tabular-nums`}>{money(p.openingBalance)}</td>
                 <td className={`${td} text-right whitespace-nowrap`}>
-                  <button title="Ledger" className="rounded p-1.5 text-emerald-700 hover:bg-emerald-50" onClick={() => openLedger(p)}><BookOpen size={16} /></button>
+                  <button title="Ledger" className="rounded p-1.5 text-brand-700 hover:bg-brand-50" onClick={() => openLedger(p)}><BookOpen size={16} /></button>
                   <button title="Edit" className="rounded p-1.5 text-blue-600 hover:bg-blue-50" onClick={() => { setF({ name: p.name, type: p.type, phone: p.phone || "", address: p.address || "", openingBalance: p.openingBalance || "" }); setModal(p); }}><Pencil size={16} /></button>
                 </td>
               </tr>

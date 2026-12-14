@@ -1,15 +1,21 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Plus, HandCoins, Ban } from "lucide-react";
-import api from "../../services/api";
+import { useAppSelector } from "../../hooks/useAppSelector";
+import { useAppDispatch } from "../../hooks/useAppDispatch";
+import {
+  fetchInvoices, fetchChart, fetchPartyOptions, createInvoice, cancelInvoice,
+} from "../../features/accounts/accountsSlice";
 import VoucherModal from "../../components/accounts/VoucherModal";
 import { PageHeader, Alert, Modal, Field, Badge, inputCls, btnPrimary, btnGhost, th, td, money, fmtDate, today, statusTone, errMsg } from "../../components/accounts/common";
 
 const Invoices = () => {
   const [tab, setTab] = useState("SALE");
   const [state, setState] = useState("");
-  const [rows, setRows] = useState([]);
-  const [parties, setParties] = useState([]);
-  const [accounts, setAccounts] = useState([]);
+  const dispatch = useAppDispatch();
+  const rows = useAppSelector((s) => s.accounts.invoices);
+  const parties = useAppSelector((s) => s.accounts.partyOptions);
+  const chart = useAppSelector((s) => s.accounts.chart);
+  const accounts = useMemo(() => chart.filter((x) => x.isActive), [chart]);
   const [modal, setModal] = useState(false);
   const [pay, setPay] = useState(null);
   const [f, setF] = useState({});
@@ -18,20 +24,15 @@ const Invoices = () => {
 
   const load = useCallback(async () => {
     try {
-      const { data } = await api.get("/accounts/invoices", { params: { type: tab, ...(state ? { state } : {}) } });
-      setRows(data.invoices);
+      await dispatch(fetchInvoices({ type: tab, ...(state ? { state } : {}) })).unwrap();
     } catch (e) { setError(errMsg(e)); }
-  }, [tab, state]);
-  useEffect(() => { load(); }, [load]);
+  }, [dispatch, tab, state]);
+  useEffect(() => { const t = setTimeout(load, 0); return () => clearTimeout(t); }, [load]);
 
   useEffect(() => {
-    (async () => {
-      try {
-        const [p, a] = await Promise.all([api.get("/accounts/parties"), api.get("/accounts/accounts")]);
-        setParties(p.data.parties); setAccounts(a.data.accounts.filter((x) => x.isActive));
-      } catch { /* ignore */ }
-    })();
-  }, []);
+    dispatch(fetchChart());
+    dispatch(fetchPartyOptions());
+  }, [dispatch]);
 
   const openNew = () => { setF({ type: tab, party: "", invoiceNo: "", date: today(), dueDate: today(), total: "", account: "", description: "" }); setModal(true); setError(""); };
   const set = (k) => (e) => setF((s) => ({ ...s, [k]: e.target.value }));
@@ -40,7 +41,7 @@ const Invoices = () => {
   const save = async (e) => {
     e.preventDefault();
     try {
-      const { data } = await api.post("/accounts/invoices", { ...f, type: tab, total: Number(f.total) });
+      const data = await dispatch(createInvoice({ ...f, type: tab, total: Number(f.total) })).unwrap();
       setModal(false); setMsg(data.voucher?.status === "PENDING" ? "Invoice saved — waiting for Admin approval" : "Invoice saved"); load();
     } catch (err) { setError(errMsg(err)); }
   };
@@ -48,7 +49,7 @@ const Invoices = () => {
   const cancel = async (inv) => {
     const reason = window.prompt(`Cancel invoice ${inv.invoiceNo}? Enter a reason:`);
     if (!reason) return;
-    try { await api.post(`/accounts/invoices/${inv._id}/cancel`, { reason }); setMsg("Invoice cancelled"); load(); } catch (err) { setError(errMsg(err)); }
+    try { await dispatch(cancelInvoice({ id: inv._id, reason })).unwrap(); setMsg("Invoice cancelled"); load(); } catch (err) { setError(errMsg(err)); }
   };
 
   const startPay = (inv) => {
@@ -68,7 +69,7 @@ const Invoices = () => {
 
       <div className="flex flex-wrap items-center gap-2">
         {[["SALE", "Sales (Receivable)"], ["PURCHASE", "Purchase (Payable)"]].map(([k, l]) => (
-          <button key={k} onClick={() => setTab(k)} className={`rounded-full border px-4 py-1.5 text-sm font-medium ${tab === k ? "border-emerald-600 bg-emerald-600 text-white" : "bg-white hover:bg-slate-50"}`}>{l}</button>
+          <button key={k} onClick={() => setTab(k)} className={`rounded-full border px-4 py-1.5 text-sm font-medium ${tab === k ? "tab-on border-brand-600 bg-brand-600 text-white" : "bg-white hover:bg-slate-50"}`}>{l}</button>
         ))}
         <select className={`${inputCls} !w-auto`} value={state} onChange={(e) => setState(e.target.value)}>
           <option value="">All</option><option value="OPEN">Open (unpaid/partial)</option><option value="PAID">Paid</option><option value="CANCELLED">Cancelled</option>
@@ -92,7 +93,7 @@ const Invoices = () => {
                 <td className={`${td} text-right tabular-nums`}>{money(i.outstanding)}</td>
                 <td className={td}><Badge tone={statusTone[i.state]}>{i.state.replace("_", " ")}</Badge></td>
                 <td className={`${td} text-right whitespace-nowrap`}>
-                  {["UNPAID", "PARTIAL"].includes(i.state) && <button className="inline-flex items-center gap-1 rounded px-2 py-1 text-xs text-emerald-700 hover:bg-emerald-50" onClick={() => startPay(i)}><HandCoins size={14} />{tab === "SALE" ? "Receive" : "Pay"}</button>}
+                  {["UNPAID", "PARTIAL"].includes(i.state) && <button className="inline-flex items-center gap-1 rounded px-2 py-1 text-xs text-brand-700 hover:bg-brand-50" onClick={() => startPay(i)}><HandCoins size={14} />{tab === "SALE" ? "Receive" : "Pay"}</button>}
                   {i.state !== "CANCELLED" && <button className="rounded p-1.5 text-red-600 hover:bg-red-50" title="Cancel" onClick={() => cancel(i)}><Ban size={16} /></button>}
                 </td>
               </tr>
