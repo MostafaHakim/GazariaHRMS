@@ -1,6 +1,9 @@
+const escapeRegex = require("../utils/escapeRegex");
 const Leave = require("../models/Leave");
 const Employee = require("../models/Employee");
-const { calculateDailyAttendance } = require("../services/attendanceCalculationService");
+const {
+  calculateDailyAttendance,
+} = require("../services/attendanceCalculationService");
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -26,7 +29,12 @@ const countLeaveDays = (from, to) => {
 
 // Leave বদলালে (আজ পর্যন্ত) Attendance আবার হিসাব হবে — শুধু ঐ কর্মীর জন্য
 const recalcForLeave = async (leave) => {
-  const employee = await Employee.findOne({ _id: leave.employee, company: leave.company }).select("company").lean();
+  const employee = await Employee.findOne({
+    _id: leave.employee,
+    company: leave.company,
+  })
+    .select("company")
+    .lean();
   if (!employee) return [];
   const today = bdTodayString();
   const results = [];
@@ -37,7 +45,10 @@ const recalcForLeave = async (leave) => {
   ) {
     const dateStr = toDateString(d);
     try {
-      await calculateDailyAttendance(dateStr, { employeeIds: [leave.employee], companyId: employee.company });
+      await calculateDailyAttendance(dateStr, {
+        employeeIds: [leave.employee],
+        companyId: employee.company,
+      });
       results.push({ date: dateStr, success: true });
     } catch (err) {
       // Roster না থাকলে ঐ দিনের Attendance পরে Generate হলে Leave নিজে থেকেই ধরা পড়বে
@@ -60,8 +71,10 @@ exports.getLeaves = async (req, res, next) => {
 
     if (employeeId) {
       filter.$or = [
-        { employeeId: { $regex: employeeId, $options: "i" } },
-        { employeeName: { $regex: employeeId, $options: "i" } },
+        {
+          employeeId: { $regex: `^${escapeRegex(employeeId)}`, $options: "i" },
+        },
+        { employeeName: { $regex: escapeRegex(employeeId), $options: "i" } },
       ];
     }
 
@@ -71,19 +84,28 @@ exports.getLeaves = async (req, res, next) => {
           ? { $or: [{ section: "" }, { section: null }] }
           : { section };
       filter.employee = {
-        $in: await Employee.find({ company: req.companyId, isDeleted: { $ne: true }, ...sectionFilter }).distinct("_id"),
+        $in: await Employee.find({
+          company: req.companyId,
+          isDeleted: { $ne: true },
+          ...sectionFilter,
+        }).distinct("_id"),
       };
     }
 
     // একটি নির্দিষ্ট দিনে যারা ছুটিতে
     if (date) {
       const d = parseDate(date);
-      if (!d) return res.status(400).json({ success: false, message: "সঠিক date দিন (YYYY-MM-DD)" });
+      if (!d)
+        return res
+          .status(400)
+          .json({ success: false, message: "সঠিক date দিন (YYYY-MM-DD)" });
       filter.fromDate = { $lte: d };
       filter.toDate = { $gte: d };
     } else if (month) {
       if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) {
-        return res.status(400).json({ success: false, message: "month YYYY-MM ফরম্যাটে দিন" });
+        return res
+          .status(400)
+          .json({ success: false, message: "month YYYY-MM ফরম্যাটে দিন" });
       }
       const [y, m] = month.split("-").map(Number);
       const start = new Date(Date.UTC(y, m - 1, 1));
@@ -102,7 +124,13 @@ exports.getLeaves = async (req, res, next) => {
       Leave.countDocuments(filter),
       Leave.aggregate([
         { $match: filter },
-        { $group: { _id: "$status", count: { $sum: 1 }, days: { $sum: "$totalDays" } } },
+        {
+          $group: {
+            _id: "$status",
+            count: { $sum: 1 },
+            days: { $sum: "$totalDays" },
+          },
+        },
       ]),
     ]);
 
@@ -133,15 +161,25 @@ exports.createLeave = async (req, res, next) => {
     const fromDate = parseDate(req.body.fromDate);
     const toDate = parseDate(req.body.toDate || req.body.fromDate);
 
-    if (!empRef) return res.status(400).json({ success: false, message: "কর্মী নির্বাচন করুন" });
+    if (!empRef)
+      return res
+        .status(400)
+        .json({ success: false, message: "কর্মী নির্বাচন করুন" });
     if (!fromDate || !toDate) {
-      return res.status(400).json({ success: false, message: "সঠিক শুরু ও শেষ তারিখ দিন" });
+      return res
+        .status(400)
+        .json({ success: false, message: "সঠিক শুরু ও শেষ তারিখ দিন" });
     }
     if (toDate < fromDate) {
-      return res.status(400).json({ success: false, message: "শেষ তারিখ শুরুর তারিখের আগে হতে পারে না" });
+      return res.status(400).json({
+        success: false,
+        message: "শেষ তারিখ শুরুর তারিখের আগে হতে পারে না",
+      });
     }
     if (!Leave.LEAVE_TYPES.includes(String(leaveType).toUpperCase())) {
-      return res.status(400).json({ success: false, message: "সঠিক ছুটির ধরন দিন" });
+      return res
+        .status(400)
+        .json({ success: false, message: "সঠিক ছুটির ধরন দিন" });
     }
 
     const employee = await Employee.findOne({
@@ -149,13 +187,17 @@ exports.createLeave = async (req, res, next) => {
       company: req.companyId,
       isDeleted: { $ne: true },
     });
-    if (!employee) return res.status(404).json({ success: false, message: "কর্মী পাওয়া যায়নি" });
+    if (!employee)
+      return res
+        .status(404)
+        .json({ success: false, message: "কর্মী পাওয়া যায়নি" });
 
     const totalDays = countLeaveDays(fromDate, toDate);
     if (totalDays < 1) {
       return res.status(400).json({
         success: false,
-        message: "নির্বাচিত তারিখগুলো শুধু শুক্রবার (সাপ্তাহিক ছুটি) — ছুটির প্রয়োজন নেই",
+        message:
+          "নির্বাচিত তারিখগুলো শুধু শুক্রবার (সাপ্তাহিক ছুটি) — ছুটির প্রয়োজন নেই",
       });
     }
 
@@ -188,7 +230,8 @@ exports.createLeave = async (req, res, next) => {
       decidedAt: status === "APPROVED" ? new Date() : null,
     });
 
-    const recalculated = leave.status === "APPROVED" ? await recalcForLeave(leave) : [];
+    const recalculated =
+      leave.status === "APPROVED" ? await recalcForLeave(leave) : [];
 
     res.status(201).json({
       success: true,
@@ -206,11 +249,19 @@ exports.updateLeaveStatus = async (req, res, next) => {
   try {
     const status = String(req.body.status || "").toUpperCase();
     if (!Leave.LEAVE_STATUS.includes(status)) {
-      return res.status(400).json({ success: false, message: "সঠিক status দিন" });
+      return res
+        .status(400)
+        .json({ success: false, message: "সঠিক status দিন" });
     }
 
-    const leave = await Leave.findOne({ _id: req.params.id, company: req.companyId });
-    if (!leave) return res.status(404).json({ success: false, message: "Leave পাওয়া যায়নি" });
+    const leave = await Leave.findOne({
+      _id: req.params.id,
+      company: req.companyId,
+    });
+    if (!leave)
+      return res
+        .status(404)
+        .json({ success: false, message: "Leave পাওয়া যায়নি" });
 
     leave.status = status;
     leave.decisionNote = req.body.decisionNote || "";
@@ -233,15 +284,23 @@ exports.updateLeaveStatus = async (req, res, next) => {
 // DELETE /api/leaves/:id  (মুছে ফেলা)
 exports.deleteLeave = async (req, res, next) => {
   try {
-    const leave = await Leave.findOne({ _id: req.params.id, company: req.companyId });
-    if (!leave) return res.status(404).json({ success: false, message: "Leave পাওয়া যায়নি" });
+    const leave = await Leave.findOne({
+      _id: req.params.id,
+      company: req.companyId,
+    });
+    if (!leave)
+      return res
+        .status(404)
+        .json({ success: false, message: "Leave পাওয়া যায়নি" });
 
     const wasApproved = leave.status === "APPROVED";
     await leave.deleteOne();
 
     const recalculated = wasApproved ? await recalcForLeave(leave) : [];
 
-    res.status(200).json({ success: true, message: "Leave মুছে ফেলা হয়েছে", recalculated });
+    res
+      .status(200)
+      .json({ success: true, message: "Leave মুছে ফেলা হয়েছে", recalculated });
   } catch (error) {
     next(error);
   }

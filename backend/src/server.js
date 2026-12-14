@@ -89,7 +89,12 @@ app.use(async (req, res, next) => {
     next();
   } catch (err) {
     console.error("DB init failed:", err.message);
-    res.status(503).json({ success: false, message: "Database সংযোগ হয়নি, আবার চেষ্টা করুন" });
+    res
+      .status(503)
+      .json({
+        success: false,
+        message: "Database সংযোগ হয়নি, আবার চেষ্টা করুন",
+      });
   }
 });
 

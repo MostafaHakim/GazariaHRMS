@@ -187,6 +187,21 @@ const profitLoss = async (companyId, { from, to }) => {
   return { from: f, to: t, income, expense, totalIncome, totalExpense, netProfit: r2(totalIncome - totalExpense) };
 };
 
+// ---------- মাসের পরিচালন খরচ (Group Dashboard) ----------
+// শুধু APPROVED ভাউচার। Salary & Wages (SALARY_EXP) বাদ — বেতন Payroll কলামে আলাদা দেখানো হয়, দুবার গোনা এড়াতে
+const monthlyOperatingExpense = async (companyId, month) => {
+  const { from, to } = monthRange(month);
+  const [accounts, sums] = await Promise.all([
+    getAccounts(companyId, { type: "EXPENSE" }),
+    sumsByAccount(companyId, { from, to }),
+  ]);
+  return r2(
+    accounts
+      .filter((a) => a.systemKey !== "SALARY_EXP")
+      .reduce((total, a) => total + naturalBalance(a, sums.get(String(a._id)), false), 0),
+  );
+};
+
 // ---------- Balance Sheet ----------
 const balanceSheet = async (companyId, { asOf }) => {
   const to = day(asOf, "As of");
@@ -397,4 +412,5 @@ const dashboard = async (companyId, todayStr) => {
 module.exports = {
   accountBalances, cashBook, ledger, trialBalance, profitLoss, balanceSheet, cashFlow, aging, partyLedger,
   budgetVsActual, dashboard, outstandingInvoices, monthRange, sumsByAccount, naturalBalance, monthlyCashTotals,
+  monthlyOperatingExpense,
 };

@@ -9,6 +9,7 @@
     "create-admin": "node scripts/createAdmin.js",
     "import-devices": "node scripts/importDevicesFromConfig.js",
     "prepare:employee-index": "node scripts/prepareEmployeeCompanyIndex.js",
+    "fix:deleted-employee-id": "node scripts/fixDeletedEmployeeId.js",
     "prepare:org-index": "node scripts/prepareDepartmentDesignationIndexes.js",
     "prepare:phase4-indexes": "node scripts/preparePhase4Indexes.js",
     "prepare:phase5-indexes": "node scripts/preparePhase5Indexes.js",

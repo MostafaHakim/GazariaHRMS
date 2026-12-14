@@ -3,7 +3,10 @@ import { useReactToPrint } from "react-to-print";
 import { FileSpreadsheet, Printer, Search } from "lucide-react";
 import { useAppDispatch } from "../../hooks/useAppDispatch";
 import { useAppSelector } from "../../hooks/useAppSelector";
-import { fetchSectionReport, exportSectionReport } from "../../features/reports/reportSlice";
+import {
+  fetchSectionReport,
+  exportSectionReport,
+} from "../../features/reports/reportSlice";
 
 const getToday = () =>
   new Intl.DateTimeFormat("en-CA", {
@@ -20,7 +23,8 @@ const PAGE_STYLE = `
   tr { page-break-inside: avoid; }
 `;
 
-const th = "border border-slate-300 bg-brand-700 px-2 py-1.5 text-center text-xs font-semibold text-white";
+const th =
+  "border border-slate-300 bg-slate-300 px-2 py-1.5 text-center text-xs font-semibold text-white";
 const td = "border border-slate-300 px-2 py-1 text-sm";
 
 const SectionDailyReport = ({ companyName = "" }) => {
@@ -67,9 +71,11 @@ const SectionDailyReport = ({ companyName = "" }) => {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-end gap-3 rounded-xl border bg-white p-4">
+      <div className="flex flex-wrap items-end gap-3 rounded-xl border bg-white p-4 ">
         <div>
-          <label className="mb-1 block text-xs font-medium text-slate-600">Date</label>
+          <label className="mb-1 block text-xs font-medium text-slate-600">
+            Date
+          </label>
           <input
             type="date"
             value={date}
@@ -107,19 +113,25 @@ const SectionDailyReport = ({ companyName = "" }) => {
         )}
       </div>
 
-      {error && <div className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</div>}
+      {error && (
+        <div className="rounded-lg bg-red-50 p-3 text-sm text-red-700">
+          {error}
+        </div>
+      )}
 
       {data && t?.noRecord > 0 && (
         <div className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
-          Attendance has not been calculated for {t.noRecord} employee(s) on this date — run Calculate
-          from the Daily Attendance page and reload.
+          Attendance has not been calculated for {t.noRecord} employee(s) on
+          this date — run Calculate from the Daily Attendance page and reload.
         </div>
       )}
 
       {data && (
         <div ref={printRef} className="rounded-xl border bg-white p-5">
           <div className="mb-4 text-center">
-            <h2 className="text-lg font-bold text-slate-800">{companyName || data.company}</h2>
+            <h2 className="text-lg font-bold text-slate-800">
+              {companyName || data.company}
+            </h2>
             <p className="text-sm font-medium text-slate-600">
               Section-wise Daily Attendance Report — {data.date}
             </p>
@@ -133,7 +145,7 @@ const SectionDailyReport = ({ companyName = "" }) => {
                 <th className={th}>Present</th>
                 <th className={th}>Late</th>
                 {shifts.map((n) => (
-                  <th key={n} className={`${th} !bg-indigo-700`}>
+                  <th key={n} className={`${th} !bg-indigo-700 !text-white`}>
                     {n}
                   </th>
                 ))}
@@ -150,16 +162,25 @@ const SectionDailyReport = ({ companyName = "" }) => {
                   <td className={`${td} text-center`}>{s.present}</td>
                   <td className={`${td} text-center`}>{s.late}</td>
                   {shifts.map((n) => (
-                    <td key={n} className={`${td} text-center text-indigo-700`}>{s.upcoming?.[n] || 0}</td>
+                    <td key={n} className={`${td} text-center text-indigo-700`}>
+                      {s.upcoming?.[n] || 0}
+                    </td>
                   ))}
-                  <td className={`${td} text-center ${s.absent ? "font-semibold text-red-600" : ""}`}>{s.absent}</td>
+                  <td
+                    className={`${td} text-center ${s.absent ? "font-semibold text-red-600" : ""}`}
+                  >
+                    {s.absent}
+                  </td>
                   <td className={`${td} text-center`}>{s.leave}</td>
                   <td className={`${td} text-center`}>{s.off}</td>
                 </tr>
               ))}
               {!data.sections.length && (
                 <tr>
-                  <td colSpan={7 + shifts.length} className={`${td} text-center text-slate-500`}>
+                  <td
+                    colSpan={7 + shifts.length}
+                    className={`${td} text-center text-slate-500`}
+                  >
                     No employees on this date
                   </td>
                 </tr>
@@ -171,7 +192,9 @@ const SectionDailyReport = ({ companyName = "" }) => {
                   <td className={`${td} text-center`}>{t.present}</td>
                   <td className={`${td} text-center`}>{t.late}</td>
                   {shifts.map((n) => (
-                    <td key={n} className={`${td} text-center`}>{t.upcoming?.[n] || 0}</td>
+                    <td key={n} className={`${td} text-center`}>
+                      {t.upcoming?.[n] || 0}
+                    </td>
                   ))}
                   <td className={`${td} text-center`}>{t.absent}</td>
                   <td className={`${td} text-center`}>{t.leave}</td>
@@ -182,8 +205,9 @@ const SectionDailyReport = ({ companyName = "" }) => {
           </table>
           {shifts.length > 0 && (
             <p className="mt-2 text-xs text-slate-500">
-              {shifts.join(" / ")} column = employees rostered for a shift that has not started yet (not counted as absent).
-              Present includes late and currently-in employees.
+              {shifts.join(" / ")} column = employees rostered for a shift that
+              has not started yet (not counted as absent). Present includes late
+              and currently-in employees.
             </p>
           )}
 
@@ -222,7 +246,10 @@ const ListTable = ({ title, rows, withLate }) => (
       <tbody>
         {rows.length === 0 && (
           <tr>
-            <td colSpan={withLate ? 8 : 6} className={`${td} text-center text-slate-500`}>
+            <td
+              colSpan={withLate ? 8 : 6}
+              className={`${td} text-center text-slate-500`}
+            >
               None
             </td>
           </tr>
@@ -236,7 +263,9 @@ const ListTable = ({ title, rows, withLate }) => (
             <td className={td}>{r.designation}</td>
             <td className={`${td} text-center`}>{r.shift}</td>
             {withLate && <td className={`${td} text-center`}>{r.inTime}</td>}
-            {withLate && <td className={`${td} text-center`}>{r.lateMinutes}</td>}
+            {withLate && (
+              <td className={`${td} text-center`}>{r.lateMinutes}</td>
+            )}
           </tr>
         ))}
       </tbody>

@@ -227,7 +227,12 @@ const employeeSchema = new mongoose.Schema(
   },
 );
 
-employeeSchema.index({ company: 1, employeeId: 1 }, { unique: true, name: "company_employeeId_unique" });
+// Unique শুধু "ডিলিট না হওয়া" কর্মীদের মধ্যে — soft-deleted রেকর্ড আইডি আটকে রাখবে না
+employeeSchema.index(
+  { company: 1, employeeId: 1 },
+  { unique: true, name: "company_employeeId_unique", partialFilterExpression: { isDeleted: false } },
+);
+employeeSchema.index({ company: 1, isDeleted: 1, employmentStatus: 1, createdAt: -1 });
 employeeSchema.index({ name: 1 });
 employeeSchema.index({ department: 1 });
 employeeSchema.index({ employmentStatus: 1 });

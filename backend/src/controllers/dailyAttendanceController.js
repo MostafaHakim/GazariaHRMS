@@ -771,83 +771,19 @@ const getSectionJobCards = async (req, res, next) => {
 };
 
 /**
- * Department-wise daily attendance sheet
- * Query: date=YYYY-MM-DD, department (optional mongo id)
+ * Department → Section → Employee দৈনিক শিট (JSON)
+ * Query: date=YYYY-MM-DD, department (optional id), section (optional)
  */
 const getDepartmentDailySheet = async (req, res, next) => {
   try {
-    const { date, department } = req.query;
-    if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
-      return res.status(400).json({
-        success: false,
-        message: "date required (YYYY-MM-DD)",
-      });
-    }
-
-    const [y, m, d] = date.split("-").map(Number);
-    const start = new Date(Date.UTC(y, m - 1, d));
-    const end = new Date(Date.UTC(y, m - 1, d + 1));
-
-    const filter = {
-      company: req.companyId,
-      attendanceDate: { $gte: start, $lt: end },
-    };
-
-    let records = await DailyAttendance.find(filter)
-      .populate({
-        path: "employee",
-        select: "employeeId name department section employmentStatus",
-        populate: { path: "department", select: "name code" },
-      })
-      .populate("shift", "name code startTime endTime")
-      .sort({ employeeId: 1 })
-      .lean();
-
-    if (department) {
-      records = records.filter(
-        (r) =>
-          r.employee?.department &&
-          (r.employee.department._id || r.employee.department).toString() ===
-            department,
-      );
-    }
-
-    // Group by department name
-    const groups = {};
-    for (const r of records) {
-      const deptName =
-        r.employee?.department?.name ||
-        (typeof r.employee?.department === "string"
-          ? r.employee.department
-          : null) ||
-        "Unknown";
-      if (!groups[deptName]) groups[deptName] = [];
-      groups[deptName].push(r);
-    }
-
-    const summary = {
-      total: records.length,
-      present: records.filter((r) => r.status === "PRESENT").length,
-      late: records.filter((r) => r.status === "LATE").length,
-      absent: records.filter((r) => r.status === "ABSENT").length,
-      incomplete: records.filter((r) => r.status === "INCOMPLETE").length,
-      weeklyOff: records.filter((r) => r.status === "WEEKLY_OFF").length,
-      holiday: records.filter((r) => r.status === "HOLIDAY").length,
-    };
-
-    res.status(200).json({
-      success: true,
-      date,
-      summary,
-      departments: Object.keys(groups)
-        .sort()
-        .map((name) => ({
-          name,
-          count: groups[name].length,
-          records: groups[name],
-        })),
+    const { buildDepartmentSheet } = require("../services/departmentSheetService");
+    const report = await buildDepartmentSheet(req.companyId, req.query.date, {
+      department: req.query.department || undefined,
+      section: req.query.section || undefined,
     });
+    res.status(200).json({ success: true, company: req.company?.name || "", ...report });
   } catch (error) {
+    if (error.status === 400) return res.status(400).json({ success: false, message: error.message });
     next(error);
   }
 };

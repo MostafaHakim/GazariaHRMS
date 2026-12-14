@@ -1,6 +1,7 @@
 const Employee = require("../models/Employee");
 const { applyDueRetirements } = require("../services/retirementService");
 const SalaryIncrement = require("../models/SalaryIncrement");
+const escapeRegex = require("../utils/escapeRegex");
 
 const validateOrgReferences = async (data, companyId) => {
   const Department = require("../models/Department");
@@ -96,14 +97,14 @@ exports.getEmployees = async (req, res, next) => {
       employmentStatus: { $ne: "Retired" },
     };
 
-    if (req.query.search) {
-      const search = req.query.search.trim();
-
+    if (req.query.search && String(req.query.search).trim()) {
+      const safe = escapeRegex(req.query.search);
       filter.$or = [
-        { employeeId: { $regex: search, $options: "i" } },
-        { name: { $regex: search, $options: "i" } },
-        { phone: { $regex: search, $options: "i" } },
-        { section: { $regex: search, $options: "i" } },
+        // employeeId বড় হাতের অক্ষরে সংরক্ষিত + prefix-anchored => {company, employeeId} index ব্যবহার করতে পারে
+        { employeeId: { $regex: `^${safe}`, $options: "i" } },
+        { name: { $regex: safe, $options: "i" } },
+        { phone: { $regex: safe } },
+        { section: { $regex: safe, $options: "i" } },
       ];
     }
 
@@ -214,7 +215,10 @@ exports.createEmployee = async (req, res, next) => {
   try {
     const employeeData = pickEmployeeFields(req.body);
     if (employeeData.employmentStatus === "Retired")
-      return res.status(400).json({ success: false, message: "Retired করতে Retirement পেজ ব্যবহার করুন" });
+      return res.status(400).json({
+        success: false,
+        message: "Retired করতে Retirement পেজ ব্যবহার করুন",
+      });
     const referenceError = await validateOrgReferences(
       employeeData,
       req.companyId,
@@ -229,7 +233,10 @@ exports.createEmployee = async (req, res, next) => {
     const existingEmployee = await Employee.findOne({
       company: req.companyId,
       employeeId: employeeData.employeeId,
-    });
+      isDeleted: { $ne: true },
+    })
+      .select("_id")
+      .lean();
 
     if (existingEmployee) {
       return res.status(409).json({
@@ -254,12 +261,10 @@ exports.createEmployee = async (req, res, next) => {
     });
   } catch (error) {
     if (error.code === 11000) {
-      return res
-        .status(409)
-        .json({
-          success: false,
-          message: "Employee ID already exists in this company",
-        });
+      return res.status(409).json({
+        success: false,
+        message: "Employee ID already exists in this company",
+      });
     }
     next(error);
   }
@@ -270,11 +275,24 @@ exports.updateEmployee = async (req, res, next) => {
   try {
     const employeeData = pickEmployeeFields(req.body);
     if (employeeData.employmentStatus === "Retired")
-      return res.status(400).json({ success: false, message: "Retired করতে Retirement পেজ ব্যবহার করুন" });
+      return res.status(400).json({
+        success: false,
+        message: "Retired করতে Retirement পেজ ব্যবহার করুন",
+      });
     // Retired কর্মীর স্ট্যাটাস এখান থেকে বদলানো যাবে না (Retirement পেজে Reinstate আছে)
-    const current = await Employee.findOne({ _id: req.params.id, company: req.companyId, isDeleted: false }).select("employmentStatus").lean();
+    const current = await Employee.findOne({
+      _id: req.params.id,
+      company: req.companyId,
+      isDeleted: false,
+    })
+      .select("employmentStatus")
+      .lean();
     if (current?.employmentStatus === "Retired")
-      return res.status(409).json({ success: false, message: "Retired কর্মী এডিট করা যাবে না — আগে Retirement পেজ থেকে Reinstate করুন" });
+      return res.status(409).json({
+        success: false,
+        message:
+          "Retired কর্মী এডিট করা যাবে না — আগে Retirement পেজ থেকে Reinstate করুন",
+      });
     const referenceError = await validateOrgReferences(
       employeeData,
       req.companyId,
@@ -294,12 +312,10 @@ exports.updateEmployee = async (req, res, next) => {
         .select("_id")
         .lean();
       if (duplicate)
-        return res
-          .status(409)
-          .json({
-            success: false,
-            message: "Employee ID already exists in this company",
-          });
+        return res.status(409).json({
+          success: false,
+          message: "Employee ID already exists in this company",
+        });
     }
 
     const before = await Employee.findOne({
@@ -354,7 +370,8 @@ exports.updateEmployee = async (req, res, next) => {
             previousBasic: pb,
             newBasic,
             incrementAmount: Math.round(diff * 100) / 100,
-            incrementPercent: base > 0 ? Math.round((diff / base) * 10000) / 100 : 0,
+            incrementPercent:
+              base > 0 ? Math.round((diff / base) * 10000) / 100 : 0,
             note: "Employee edit ফর্ম থেকে পরিবর্তন",
             source: "EMPLOYEE_EDIT",
             createdBy: req.user?._id || null,
@@ -373,12 +390,10 @@ exports.updateEmployee = async (req, res, next) => {
     });
   } catch (error) {
     if (error.code === 11000) {
-      return res
-        .status(409)
-        .json({
-          success: false,
-          message: "Employee ID already exists in this company",
-        });
+      return res.status(409).json({
+        success: false,
+        message: "Employee ID already exists in this company",
+      });
     }
     next(error);
   }
@@ -388,7 +403,8 @@ exports.updateEmployee = async (req, res, next) => {
 exports.deleteEmployee = async (req, res) => {
   res.status(405).json({
     success: false,
-    message: "কর্মী ডিলিট করা যায় না। চলে যাওয়া/যাবে এমন কর্মীর জন্য Retirement পেজ ব্যবহার করুন।",
+    message:
+      "কর্মী ডিলিট করা যায় না। চলে যাওয়া/যাবে এমন কর্মীর জন্য Retirement পেজ ব্যবহার করুন।",
   });
 };
 
@@ -425,7 +441,10 @@ exports.bulkCreateEmployees = async (req, res, next) => {
     const existing = await Employee.find({
       company: req.companyId,
       employeeId: { $in: employeeIds },
-    }).select("employeeId");
+      isDeleted: { $ne: true },
+    })
+      .select("employeeId")
+      .lean();
 
     const existingSet = new Set(existing.map((e) => e.employeeId));
 
@@ -504,7 +523,10 @@ exports.bulkCreateEmployees = async (req, res, next) => {
         }
 
         // Defaults
-        if (!employeeData.employmentStatus || employeeData.employmentStatus === "Retired") {
+        if (
+          !employeeData.employmentStatus ||
+          employeeData.employmentStatus === "Retired"
+        ) {
           employeeData.employmentStatus = "Active";
         }
         if (!employeeData.employmentType) {
