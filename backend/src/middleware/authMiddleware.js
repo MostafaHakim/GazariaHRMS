@@ -105,4 +105,18 @@ const readOnlyFor =
     next();
   };
 
-module.exports = { protect, authorize, readOnlyFor, blockRoles, signToken, getSecret };
+// নির্দিষ্ট রোল শুধু তালিকার প্রথম-সেগমেন্টের রুটে ঢুকতে পারবে (যেমন MARKETING → marketing, companies)
+// app.use("/api", ...) এর ভেতরে বসালে req.path শুরু হয় "/marketing/..." থেকে
+const restrictRoleToPaths =
+  (role, allowedSegments) =>
+  (req, res, next) => {
+    if (req.user && req.user.role === role) {
+      const first = req.path.split("/")[1] || "";
+      if (!allowedSegments.includes(first)) {
+        return res.status(403).json({ success: false, message: "Your role cannot access this module" });
+      }
+    }
+    next();
+  };
+
+module.exports = { protect, authorize, readOnlyFor, blockRoles, restrictRoleToPaths, signToken, getSecret };

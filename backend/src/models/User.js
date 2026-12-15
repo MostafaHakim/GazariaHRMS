@@ -2,7 +2,8 @@ const mongoose = require("mongoose");
 const bcrypt = require("bcryptjs");
 
 // SECURITY = আলাদা মোবাইল পাঞ্চ-অ্যাপের সিকিউরিটি/সুপারভাইজার: শুধু নির্ধারিত কর্মীদের IN/OUT দিতে ও দেখতে পারে
-const ROLES = ["ADMIN", "HR", "ACCOUNTS", "SECURITY"];
+// MARKETING = শুধু মার্কেটিং/অর্ডার মডিউল (কাস্টমার ও অর্ডার ম্যানেজমেন্ট); HR/Payroll/Accounts-এ ঢুকতে পারে না
+const ROLES = ["ADMIN", "HR", "ACCOUNTS", "SECURITY", "MARKETING"];
 
 const userSchema = new mongoose.Schema(
   {

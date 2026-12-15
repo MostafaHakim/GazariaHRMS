@@ -34,6 +34,9 @@ import {
   Contact,
   BookOpen,
   Settings2,
+  Megaphone,
+  PackageCheck,
+  UsersRound,
 } from "lucide-react";
 import { useAppSelector } from "../../hooks/useAppSelector";
 
@@ -241,6 +244,16 @@ const menuGroups = [
         icon: Settings2,
         roles: ["ADMIN", "ACCOUNTS"],
       },
+    ],
+  },
+  {
+    title: "MARKETING",
+    roles: ["ADMIN", "MARKETING", "ACCOUNTS"],
+    items: [
+      { label: "Marketing Dashboard", path: "/marketing", icon: Megaphone, roles: ["ADMIN", "MARKETING", "ACCOUNTS"] },
+      { label: "Jobs", path: "/marketing/orders", icon: PackageCheck, roles: ["ADMIN", "MARKETING", "ACCOUNTS"] },
+      { label: "Buyers", path: "/marketing/buyers", icon: UsersRound, roles: ["ADMIN", "MARKETING", "ACCOUNTS"] },
+      { label: "Customers", path: "/marketing/customers", icon: UsersRound, roles: ["ADMIN", "MARKETING", "ACCOUNTS"] },
     ],
   },
   {

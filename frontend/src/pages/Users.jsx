@@ -15,6 +15,7 @@ const ROLES = [
   { value: "ADMIN", label: "Group Admin", hint: "Everything, incl. users & payroll finalize/paid" },
   { value: "HR", label: "HR", hint: "All HR work + payroll generate/edit" },
   { value: "ACCOUNTS", label: "Accounts", hint: "Read-only + payroll export" },
+  { value: "MARKETING", label: "Marketing", hint: "Only the Marketing module: customers and orders (create, confirm, track delivery). No HR, payroll or accounts access" },
   { value: "SECURITY", label: "Security (Punch app)", hint: "Only the mobile Punch app: gives IN / OUT for the employees selected below, cannot edit punches" },
 ];
 

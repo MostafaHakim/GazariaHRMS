@@ -37,6 +37,13 @@ import PaymentHistory from "../pages/finance/PaymentHistory";
 import AuditLogs from "../pages/finance/AuditLogs";
 import CompanyAccess from "../pages/finance/CompanyAccess";
 import Companies from "../pages/Companies";
+import MarketingDashboard from "../pages/marketing/MarketingDashboard";
+import MarketingOrders from "../pages/marketing/Orders";
+import OrderForm from "../pages/marketing/OrderForm";
+import OrderDetail from "../pages/marketing/OrderDetail";
+import MarketingCustomers from "../pages/marketing/Customers";
+import MarketingBuyers from "../pages/marketing/Buyers";
+import PartyProfile from "../pages/marketing/PartyProfile";
 import Login from "../pages/Login";
 import ProtectedRoute from "../components/auth/ProtectedRoute";
 
@@ -44,6 +51,12 @@ import ProtectedRoute from "../components/auth/ProtectedRoute";
 const Co = ({ children }) => {
   const id = useAppSelector((s) => s.company.activeCompanyId);
   return <div key={id}>{children}</div>;
+};
+
+// MARKETING রোলের হোম পেজ মার্কেটিং ড্যাশবোর্ড (সাধারণ HR Dashboard নয়)
+const DashboardGate = () => {
+  const role = useAppSelector((s) => s.auth.user?.role);
+  return role === "MARKETING" ? <Navigate to="/marketing" replace /> : <Dashboard />;
 };
 
 const AppRoutes = () => {
@@ -56,7 +69,7 @@ const AppRoutes = () => {
         <Route element={<AdminLayout />}>
           <Route path="/" element={<Navigate to="/dashboard" replace />} />
 
-          <Route path="/dashboard" element={<Dashboard />} />
+          <Route path="/dashboard" element={<DashboardGate />} />
           <Route path="/employees" element={<Employees />} />
           <Route path="/employees/:id" element={<EmployeeProfile />} />
           <Route path="/departments" element={<Departments />} />
@@ -82,6 +95,19 @@ const AppRoutes = () => {
           <Route path="/accounts/chart" element={<Co><ChartOfAccounts /></Co>} />
           <Route path="/accounts/reports" element={<Co><AccountsReports /></Co>} />
           <Route path="/accounts/settings" element={<Co><AccountsSettings /></Co>} />
+          <Route element={<ProtectedRoute roles={["ADMIN", "MARKETING", "ACCOUNTS"]} />}>
+            <Route path="/marketing" element={<Co><MarketingDashboard /></Co>} />
+            <Route path="/marketing/orders" element={<Co><MarketingOrders /></Co>} />
+            <Route path="/marketing/orders/:id" element={<Co><OrderDetail /></Co>} />
+            <Route path="/marketing/customers" element={<Co><MarketingCustomers /></Co>} />
+            <Route path="/marketing/customers/:id" element={<Co><PartyProfile kind="customer" /></Co>} />
+            <Route path="/marketing/buyers" element={<Co><MarketingBuyers /></Co>} />
+            <Route path="/marketing/buyers/:id" element={<Co><PartyProfile kind="buyer" /></Co>} />
+          </Route>
+          <Route element={<ProtectedRoute roles={["ADMIN", "MARKETING"]} />}>
+            <Route path="/marketing/orders/new" element={<Co><OrderForm /></Co>} />
+            <Route path="/marketing/orders/:id/edit" element={<Co><OrderForm /></Co>} />
+          </Route>
           <Route path="/job-card" element={<JobCard />} />
           <Route path="/reports" element={<Reports />} />
           <Route path="/payroll" element={<Payroll />} />

@@ -24,6 +24,7 @@ import groupReducer from "../features/group/groupSlice";
 import employeeProfileReducer from "../features/employeeProfile/employeeProfileSlice";
 import reportReducer from "../features/reports/reportSlice";
 import rosterPlanReducer from "../features/rosterPlan/rosterPlanSlice";
+import marketingReducer from "../features/marketing/marketingSlice";
 
 export const store = configureStore({
   reducer: {
@@ -51,5 +52,6 @@ export const store = configureStore({
     employeeProfile: employeeProfileReducer,
     reports: reportReducer,
     rosterPlan: rosterPlanReducer,
+    marketing: marketingReducer,
   },
 });

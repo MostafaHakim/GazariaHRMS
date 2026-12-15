@@ -28,11 +28,13 @@ const financeRoutes = require("./routes/financeRoutes");
 const groupRoutes = require("./routes/groupRoutes");
 const userAccessRoutes = require("./routes/userAccessRoutes");
 const punchRoutes = require("./routes/punchRoutes");
+const marketingRoutes = require("./routes/marketingRoutes");
 
 const {
   protect,
   readOnlyFor,
   blockRoles,
+  restrictRoleToPaths,
   getSecret,
 } = require("./middleware/authMiddleware");
 const { requireCompany } = require("./middleware/companyContext");
@@ -129,6 +131,8 @@ app.use("/api", protect);
 app.use("/api/punch", punchRoutes);
 // SECURITY রোল এর নিচের কোনো রুটে ঢুকতে পারবে না
 app.use("/api", blockRoles("SECURITY"));
+// MARKETING রোল শুধু /api/marketing ও /api/companies (কোম্পানি তালিকা) ব্যবহার করতে পারবে — HR/Payroll/Accounts ডেটা নয়
+app.use("/api", restrictRoleToPaths("MARKETING", ["marketing", "companies"]));
 
 // Advance & Loan: ACCOUNTS এখানে এন্ট্রি/অনুমোদন করতে পারে, তাই read-only নিয়মের আগে বসানো
 // (রোল অনুযায়ী অনুমতি advanceRoutes নিজেই দেখে)
@@ -141,6 +145,9 @@ app.use("/api/advances", requireCompany, advanceRoutes);
 // Accounts মডিউল: ACCOUNTS রোল লিখতে পারে, তাই read-only নিয়মের আগে (রোল চেক accountsRoutes নিজেই করে)
 app.use("/api/accounts-group", accountsGroupRoutes);
 app.use("/api/accounts", requireCompany, accountsRoutes);
+
+// Marketing মডিউল: ADMIN/MARKETING লিখতে পারে, ACCOUNTS শুধু দেখে (রোল চেক marketingRoutes নিজেই করে)
+app.use("/api/marketing", requireCompany, marketingRoutes);
 
 // বাকি সব রুটে ACCOUNTS রোল শুধু দেখতে পারবে (GET)
 app.use("/api", readOnlyFor("ACCOUNTS"));

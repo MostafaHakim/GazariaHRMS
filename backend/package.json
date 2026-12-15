@@ -16,6 +16,7 @@
     "prepare:phase6-indexes": "node scripts/preparePhase6Indexes.js",
     "prepare:phase7-indexes": "node src/scripts/preparePhase7Indexes.js",
     "prepare:phase8-indexes": "node src/scripts/preparePhase8Indexes.js",
+    "prepare:marketing-indexes": "node src/scripts/prepareMarketingIndexes.js",
     "test": "node --test src/tests/*.test.js"
   },
   "keywords": [],
