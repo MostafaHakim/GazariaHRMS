@@ -1,4 +1,17 @@
 // Department Daily Sheet CSV — উপরে কোম্পানি/রিপোর্ট/প্রিন্টকারীর তথ্য, তারপর কর্মী-তালিকা
+export const STATUS_LABEL = {
+  PRESENT: "Present",
+  LATE: "Late",
+  ABSENT: "Absent",
+  LEAVE: "Leave",
+  INCOMPLETE: "Single Punch",
+  WEEKLY_OFF: "Weekly Off",
+  HOLIDAY: "Holiday",
+  UPCOMING: "Upcoming",
+  NO_RECORD: "Not Calculated",
+};
+export const statusLabel = (s) => STATUS_LABEL[s] || s || "";
+
 export const DEPT_CSV_HEADERS = [
   "Department",
   "Section",
@@ -8,8 +21,8 @@ export const DEPT_CSV_HEADERS = [
   "IN",
   "OUT",
   "Status",
-  "Late",
-  "Early Leave",
+  "Late (min)",
+  "Early Leave (min)",
   "OT (min)",
 ];
 
@@ -19,7 +32,7 @@ const esc = (v) => {
 };
 
 // departments: API-র departments[].sections[].records[]; keep(row) দিয়ে ফিল্টার
-// Late / Early Leave কলামে মিনিট নয়, শুধু "Late" / "Early Leave" লেখা হয়
+// Late / Early Leave / OT কলামে মিনিট সংখ্যা লেখা হয় (০ হলে ফাঁকা; OT ০ হলেও ০)
 export const buildDepartmentCsvRows = (departments = [], keep = () => true) => {
   const rows = [];
   for (const dept of departments) {
@@ -34,9 +47,9 @@ export const buildDepartmentCsvRows = (departments = [], keep = () => true) => {
           r.shift || "",
           r.inTime || "--",
           r.outTime || "--",
-          r.status,
-          r.lateMinutes > 0 ? "Late" : "",
-          r.earlyLeaveMinutes > 0 ? "Early Leave" : "",
+          statusLabel(r.status),
+          r.lateMinutes > 0 ? r.lateMinutes : "",
+          r.earlyLeaveMinutes > 0 ? r.earlyLeaveMinutes : "",
           r.overtimeMinutes || 0,
         ]);
       }

@@ -20,6 +20,7 @@ import {
   buildDepartmentCsvRows,
   downloadDepartmentCsv,
 } from "../../utils/departmentSheetCsv";
+import { downloadDepartmentXlsx } from "../../utils/departmentSheetXlsx";
 import DepartmentSheetPrint from "./DepartmentSheetPrint";
 
 const getToday = () =>
@@ -269,6 +270,25 @@ const DepartmentSheet = () => {
     );
   };
 
+  const [exporting, setExporting] = useState(false);
+  const exportExcel = async () => {
+    if (!data?.departments) return;
+    setExporting(true);
+    try {
+      await downloadDepartmentXlsx(`department-sheet-${date}.xlsx`, data.departments, rowOk, {
+        company: data.company,
+        title: reportTitle,
+        printedBy: user?.name ? `${user.name}${user.role ? ` (${user.role})` : ""}` : printedBy,
+        printedAt: stampNow(),
+        filterNote,
+      });
+    } catch (e) {
+      setError(e?.message || "Excel export failed");
+    } finally {
+      setExporting(false);
+    }
+  };
+
   const handlePrint = useReactToPrint({
     contentRef: printRef,
     documentTitle: `Department-Sheet-${date}`,
@@ -389,11 +409,18 @@ const DepartmentSheet = () => {
           Refresh
         </button>
         <button
-          onClick={exportCSV}
-          disabled={!shownCount}
+          onClick={exportExcel}
+          disabled={!shownCount || exporting}
           className="flex items-center gap-2 rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
         >
-          <Download size={16} /> Export CSV ({shownCount})
+          <Download size={16} /> {exporting ? "Preparing…" : `Export Excel (${shownCount})`}
+        </button>
+        <button
+          onClick={exportCSV}
+          disabled={!shownCount}
+          className="flex items-center gap-2 rounded-lg border px-4 py-2 text-sm hover:bg-slate-50 disabled:opacity-50"
+        >
+          <Download size={16} /> CSV
         </button>
         <button
           onClick={startPrint}
