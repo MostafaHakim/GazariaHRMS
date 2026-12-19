@@ -42,6 +42,8 @@ import MarketingOrders from "../pages/marketing/Orders";
 import OrderForm from "../pages/marketing/OrderForm";
 import OrderDetail from "../pages/marketing/OrderDetail";
 import MarketingCustomers from "../pages/marketing/Customers";
+import MarketingBuyers from "../pages/marketing/Buyers";
+import PartyProfile from "../pages/marketing/PartyProfile";
 import Login from "../pages/Login";
 import ProtectedRoute from "../components/auth/ProtectedRoute";
 
@@ -98,6 +100,9 @@ const AppRoutes = () => {
             <Route path="/marketing/orders" element={<Co><MarketingOrders /></Co>} />
             <Route path="/marketing/orders/:id" element={<Co><OrderDetail /></Co>} />
             <Route path="/marketing/customers" element={<Co><MarketingCustomers /></Co>} />
+            <Route path="/marketing/customers/:id" element={<Co><PartyProfile kind="customer" /></Co>} />
+            <Route path="/marketing/buyers" element={<Co><MarketingBuyers /></Co>} />
+            <Route path="/marketing/buyers/:id" element={<Co><PartyProfile kind="buyer" /></Co>} />
           </Route>
           <Route element={<ProtectedRoute roles={["ADMIN", "MARKETING"]} />}>
             <Route path="/marketing/orders/new" element={<Co><OrderForm /></Co>} />

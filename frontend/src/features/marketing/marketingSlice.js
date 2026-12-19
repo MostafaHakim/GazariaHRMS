@@ -28,6 +28,10 @@ export const addOrderDelivery = thunk("addOrderDelivery", async ({ id, body }) =
   (await api.post(`/marketing/orders/${id}/deliveries`, body)).data.order,
 );
 
+export const editOrderDelivery = thunk("editOrderDelivery", async ({ id, deliveryId, body }) =>
+  (await api.put(`/marketing/orders/${id}/deliveries/${deliveryId}`, body)).data.order,
+);
+
 export const addOrderStock = thunk("addOrderStock", async ({ id, body }) =>
   (await api.post(`/marketing/orders/${id}/stock`, body)).data.order,
 );

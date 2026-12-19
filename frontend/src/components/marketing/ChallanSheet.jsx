@@ -1,212 +1,397 @@
+import { QRCodeSVG } from "qrcode.react";
 import Logo from "../../assets/logo.png";
 import { fmtDate } from "../accounts/common";
 import { qty } from "./common";
 
-const box = "border border-slate-700";
-const lbl =
-  "w-[34%] bg-slate-100 px-2 py-1 text-[11px] font-semibold uppercase tracking-wide text-slate-600";
-const val = "px-2 py-1 text-[13px] font-medium text-slate-900";
+const box = "border border-slate-300";
 
-const Row = ({ a, av, b, bv }) => (
+const label =
+  "bg-slate-50 px-2 py-1 text-[9px] font-bold uppercase tracking-wide text-slate-500";
+
+const value = "px-2 py-1 text-[10.5px] font-semibold text-slate-800";
+
+// QR-এর লিংক: কাস্টমার বাইরে থেকে স্ক্যান করবে, তাই অফিসের LAN ঠিকানা নয়, পাবলিক ঠিকানা লাগবে।
+// .env এ VITE_PUBLIC_APP_URL=https://your-site.com দিন; না দিলে বর্তমান ঠিকানা (window.location.origin) ব্যবহার হবে।
+export const challanPublicUrl = (token) => {
+  if (!token) return "";
+  const base = String(import.meta.env.VITE_PUBLIC_APP_URL || window.location.origin).replace(/\/+$/, "");
+  return `${base}/challan/${token}`;
+};
+
+const InfoRow = ({ a, av, b, bv }) => (
   <tr>
-    <td className={`${box} ${lbl}`}>{a}</td>
-    <td className={`${box} ${val}`}>{av || " "}</td>
-    <td className={`${box} ${lbl}`}>{b}</td>
-    <td className={`${box} ${val}`}>{bv || " "}</td>
+    <td className={`${box} ${label} w-[20%]`}>{a}</td>
+    <td className={`${box} ${value} w-[30%]`}>{av || "-"}</td>
+    <td className={`${box} ${label} w-[20%]`}>{b}</td>
+    <td className={`${box} ${value} w-[30%]`}>{bv || "-"}</td>
   </tr>
 );
 
-// ডেলিভারি চালান (A4 পোর্ট্রেট) — কোম্পানি/শিপিং ঠিকানা ডেলিভারির সময়ের স্ন্যাপশট
+const AddressCard = ({ title, name, address, contact }) => (
+  <div className={`${box} overflow-hidden rounded-sm`}>
+    <div className="bg-[#173C38] px-2.5 py-1.5 text-[9px] font-bold uppercase tracking-widest text-white">
+      {title}
+    </div>
+
+    <div className="min-h-[54px] px-2.5 py-1.5">
+      <p className="text-[11px] font-bold text-slate-900">{name || "-"}</p>
+
+      <p className="mt-0.5 whitespace-pre-line text-[10px] leading-[1.35] text-slate-600">
+        {address || "-"}
+      </p>
+
+      {contact && (
+        <p className="mt-0.5 text-[9.5px] text-slate-600">Contact: {contact}</p>
+      )}
+    </div>
+  </div>
+);
+
+const SectionTitle = ({ children }) => (
+  <div className="mb-1.5 mt-2.5 flex items-center gap-2">
+    <div className="h-3.5 w-1 bg-[#3B9B72]" />
+    <h3 className="text-[10px] font-extrabold uppercase tracking-widest text-[#173C38]">
+      {children}
+    </h3>
+  </div>
+);
+
 const ChallanSheet = ({ order, delivery }) => {
-  const rows = delivery.items.map((l) => ({
-    line: l,
-    it: order.items.find((x) => String(x._id) === String(l.item)),
+  const rows = delivery.items.map((line) => ({
+    line,
+    it: order.items.find((x) => String(x._id) === String(line.item)),
   }));
-  const total = rows.reduce((s, r) => s + (Number(r.line.qty) || 0), 0);
-  const units = [...new Set(rows.map((r) => r.it?.unit).filter(Boolean))];
-  const cell = `${box} px-2 py-1.5 text-[12.5px]`;
-  const head = `${box}  px-2 py-1.5 text-left text-[11px] font-semibold uppercase tracking-wide text-white`;
+
+  const total = rows.reduce((sum, row) => sum + (Number(row.line.qty) || 0), 0);
+
+  const totalCartons = rows.reduce(
+    (sum, row) => sum + (Number(row.line.cartons) || 0),
+    0,
+  );
+
+  const units = [...new Set(rows.map((row) => row.it?.unit).filter(Boolean))];
+
+  const qrUrl = challanPublicUrl(delivery.publicToken);
+
+  const cell =
+    "border border-slate-300 px-1.5 py-[4px] text-[9.5px] leading-tight text-slate-700";
+
+  const head =
+    "border border-[#173C38] bg-[#173C38] px-1.5 py-1.5 text-left text-[8.5px] font-bold uppercase tracking-wide text-white";
 
   return (
     <div
-      className="mx-auto w-full max-w-[794px] bg-white p-7 text-slate-900"
-      style={{ fontFamily: "Arial, Helvetica, sans-serif" }}
+      className="challan-print mx-auto w-full max-w-[794px] bg-white px-6 py-4 text-slate-900"
+      style={{
+        fontFamily: "Arial, Helvetica, sans-serif",
+      }}
     >
-      {/* Letterhead */}
-      <div className="flex flex-col justify-center items-center gap-4 border-b-4 border-green-800 pb-3">
-        <img src={Logo} alt="" className="h-16 w-16 object-contain" />
-        <div className="flex flex-col items-center justify-center">
-          <p className="text-2xl font-extrabold uppercase tracking-wide text-green-900 font-space ">
+      {/* HEADER */}
+      <div className="flex items-center gap-3 border-b-[3px] border-[#173C38] pb-2">
+        <div className="h-14 w-14 shrink-0">
+          <img
+            src={Logo}
+            alt="Company Logo"
+            className="h-full w-full object-contain"
+          />
+        </div>
+
+        <div className="min-w-0 flex-1">
+          <h1 className="text-[19px] font-extrabold uppercase tracking-wide text-[#173C38]">
             {delivery.fromName}
+          </h1>
+
+          <p className="mt-0.5 whitespace-pre-line text-[10px] leading-4 text-slate-600">
+            {delivery.fromAddress || "Dashergaon, Bondor, Narayanganj"}
           </p>
-          {delivery.fromAddress ? (
-            <p className="mt-0.5 whitespace-pre-line text-[13px] text-slate-700 font-edu">
-              {delivery.fromAddress}
-            </p>
-          ) : (
-            <p className="mt-0.5 whitespace-pre-line text-[13px] text-slate-700 font-edu">
-              {" "}
-              Dashergaon, Bondor, Nazayangonj
+
+          {delivery.fromPhone && (
+            <p className="text-[10px] text-slate-700">
+              Phone: {delivery.fromPhone}
             </p>
           )}
-          {delivery.fromPhone && (
-            <p className="text-[13px] text-slate-700">
-              Phone: {delivery.fromPhone}
+        </div>
+
+        {/* QR: স্ক্যান করলে এই চালানটি দেখা যাবে */}
+        {qrUrl ? (
+          <div className="shrink-0 text-center">
+            <QRCodeSVG
+              value={qrUrl}
+              size={64}
+              level="M"
+              marginSize={0}
+              bgColor="#ffffff"
+              fgColor="#173C38"
+              className="mx-auto"
+            />
+            <p className="mt-0.5 text-[7px] font-bold uppercase tracking-wider text-slate-500">
+              Scan to view challan
+            </p>
+          </div>
+        ) : (
+          <div className="text-right">
+            <p className="text-[8px] font-bold uppercase tracking-[2px] text-slate-400">
+              Official Document
+            </p>
+            <p className="mt-1 text-[10px] font-bold text-[#173C38]">
+              GOODS DELIVERY
+            </p>
+          </div>
+        )}
+      </div>
+
+      {/* TITLE */}
+      <div className="my-2.5 flex items-center justify-between">
+        <div>
+          <h2 className="text-[18px] font-extrabold uppercase tracking-wider text-[#173C38]">
+            Delivery Challan
+          </h2>
+          <p className="text-[8px] font-semibold uppercase tracking-[1.5px] text-slate-400">
+            Goods Dispatch & Receiving Document
+          </p>
+        </div>
+
+        <div className="border-l-[3px] border-[#3B9B72] pl-2.5 text-right">
+          <p className="text-[8px] font-bold uppercase tracking-widest text-slate-400">
+            Challan Reference
+          </p>
+          <p className="mt-0.5 text-[13px] font-extrabold text-[#173C38]">
+            {delivery.challanNo || "-"}
+          </p>
+          {delivery.editCount > 0 && (
+            <p className="text-[8px] font-bold uppercase tracking-wider text-amber-700">
+              Revised{delivery.editedAt ? ` · ${fmtDate(delivery.editedAt)}` : ""}
             </p>
           )}
         </div>
       </div>
 
-      <div className="my-3 flex items-center justify-center">
-        <span className="rounded-sm border-2 border-brand-900 px-8 py-1.5 text-lg font-bold uppercase  text-brand-900 font-exo">
-          Delivery Challan
-        </span>
+      {/* SUMMARY */}
+      <div className="mb-2 grid grid-cols-3 gap-2">
+        {[
+          {
+            label: "Challan Number",
+            value: delivery.challanNo,
+          },
+          {
+            label: "Job Number",
+            value: order.jobNo || order.orderNo,
+          },
+          {
+            label: "Delivery Date",
+            value: fmtDate(delivery.date),
+          },
+        ].map((item) => (
+          <div
+            key={item.label}
+            className="border border-slate-200 bg-slate-50 px-2.5 py-1.5"
+          >
+            <p className="text-[8px] font-bold uppercase tracking-wider text-slate-400">
+              {item.label}
+            </p>
+            <p className="mt-0.5 text-[10.5px] font-extrabold text-[#173C38]">
+              {item.value || "-"}
+            </p>
+          </div>
+        ))}
       </div>
 
-      {/* Reference block */}
+      {/* ORDER INFORMATION */}
+      <SectionTitle>Order Information</SectionTitle>
+
       <table className="w-full border-collapse">
         <tbody>
-          <Row
-            a="Challan no"
-            av={<b>{delivery.challanNo}</b>}
-            b="Job no"
-            bv={<b>{order.jobNo || order.orderNo}</b>}
-          />
-          <Row
+          <InfoRow
             a="Category"
             av={order.category?.name}
             b="Buyer PO"
             bv={order.buyerPO}
           />
-          <Row
-            a="Work order no"
+
+          <InfoRow
+            a="Work Order No"
             av={order.workOrderNo}
-            b="Booking no"
+            b="Booking No"
             bv={order.bookingNo}
           />
-          <Row
+
+          <InfoRow
             a="Buyer"
             av={order.buyer?.name}
             b="Customer"
             bv={order.customer?.name}
           />
-          <Row
-            a="Customer representative"
+
+          <InfoRow
+            a="Customer Representative"
             av={order.customerRep}
-            b="Our sales representative"
+            b="Sales Representative"
             bv={order.salesRep || order.salesPerson?.name}
           />
-          <Row
-            a="Vehicle no"
+
+          <InfoRow
+            a="Vehicle No"
             av={delivery.vehicleNo}
-            b="Driver"
+            b="Driver Name"
             bv={delivery.driverName}
           />
-          <Row a="Delivery date" av={fmtDate(delivery.date)} b="" bv="" />
         </tbody>
       </table>
 
-      {/* Addresses */}
-      <div className="mt-3 grid grid-cols-2 gap-3">
-        <div className={`${box} p-2`}>
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-            Customer address
-          </p>
-          <p className="mt-1 text-[13px] font-bold">{order.customer?.name}</p>
-          <p className="whitespace-pre-line text-[12.5px] text-slate-700">
-            {delivery.customerAddress || order.customer?.address}
-          </p>
-        </div>
-        <div className={`${box} p-2`}>
-          <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-            Delivery address
-          </p>
-          <p className="mt-1 text-[13px] font-bold">{delivery.shipToName}</p>
-          <p className="whitespace-pre-line text-[12.5px] text-slate-700">
-            {delivery.shipToAddress}
-          </p>
-          {delivery.shipToContact && (
-            <p className="text-[12.5px] text-slate-700">
-              Contact: {delivery.shipToContact}
-            </p>
-          )}
-        </div>
+      {/* DELIVERY ADDRESS */}
+      <SectionTitle>Delivery Details</SectionTitle>
+
+      <div className="grid grid-cols-2 gap-2">
+        <AddressCard
+          title="Customer Address"
+          name={order.customer?.name}
+          address={delivery.customerAddress || order.customer?.address}
+        />
+
+        <AddressCard
+          title="Ship To / Delivery Address"
+          name={delivery.shipToName}
+          address={delivery.shipToAddress}
+          contact={delivery.shipToContact}
+        />
       </div>
 
-      {/* Items */}
-      <table className="mt-3 w-full border-collapse">
+      {/* PRODUCT TABLE */}
+      <div className="mb-1 mt-2.5 flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <div className="h-3.5 w-1 bg-[#3B9B72]" />
+          <h3 className="text-[10px] font-extrabold uppercase tracking-widest text-[#173C38]">
+            Product & Quantity Details
+          </h3>
+        </div>
+
+        <p className="text-[8px] font-bold uppercase text-slate-400">
+          Total Items: {rows.length}
+        </p>
+      </div>
+
+      <table className="w-full border-collapse">
         <thead>
           <tr>
-            <th className={`${head} w-8`}>#</th>
-            <th className={head}>Order no</th>
+            <th className={`${head} w-6 text-center`}>SL</th>
+            <th className={head}>Order No</th>
             <th className={head}>Style</th>
             <th className={head}>Description</th>
             <th className={head}>Width</th>
             <th className={head}>Color</th>
             <th className={`${head} text-right`}>Quantity</th>
             <th className={head}>Unit</th>
+            <th className={`${head} text-right`}>Cartons</th>
           </tr>
         </thead>
+
         <tbody>
-          {rows.map(({ line, it }, n) => (
-            <tr key={String(line.item)}>
-              <td className={cell}>{n + 1}</td>
-              <td className={cell}>{it?.orderNo}</td>
-              <td className={cell}>{it?.style}</td>
+          {rows.map(({ line, it }, index) => (
+            <tr
+              key={String(line.item)}
+              className={index % 2 === 0 ? "bg-white" : "bg-slate-50"}
+            >
+              <td className={`${cell} text-center`}>{index + 1}</td>
+
+              <td className={cell}>{it?.orderNo || "-"}</td>
+
+              <td className={`${cell} font-semibold`}>{it?.style || "-"}</td>
+
               <td className={cell}>
-                {it?.itemName}
-                {it?.composition ? (
-                  <span className="block text-[11px] text-slate-500">
-                    {it.composition}
-                  </span>
-                ) : null}
+                <p className="font-semibold text-slate-800">
+                  {it?.itemName || "-"}
+                </p>
+
+                {it?.composition && (
+                  <p className="text-[8px] text-slate-500">{it.composition}</p>
+                )}
               </td>
-              <td className={cell}>{it?.width}</td>
-              <td className={cell}>{it?.color}</td>
-              <td className={`${cell} text-right font-semibold tabular-nums`}>
+
+              <td className={cell}>{it?.width || "-"}</td>
+
+              <td className={cell}>{it?.color || "-"}</td>
+
+              <td className={`${cell} text-right font-bold tabular-nums`}>
                 {qty(line.qty)}
               </td>
-              <td className={cell}>{it?.unit}</td>
+
+              <td className={cell}>{it?.unit || "-"}</td>
+
+              <td className={`${cell} text-right font-semibold tabular-nums`}>
+                {Number(line.cartons) > 0 ? line.cartons : "-"}
+              </td>
             </tr>
           ))}
-          <tr className="bg-slate-100">
+
+          <tr className="bg-[#EAF2EF]">
             <td
-              className={`${cell} text-right font-bold uppercase`}
               colSpan={6}
+              className="border border-slate-300 px-2 py-1.5 text-right text-[9px] font-extrabold uppercase tracking-widest text-[#173C38]"
             >
-              Total
+              Grand Total
             </td>
-            <td className={`${cell} text-right font-bold tabular-nums`}>
+
+            <td className="border border-slate-300 px-1.5 py-1.5 text-right text-[10px] font-extrabold text-[#173C38]">
               {qty(total)}
             </td>
-            <td className={`${cell} font-semibold`}>
+
+            <td className="border border-slate-300 px-1.5 py-1.5 text-[9px] font-bold text-[#173C38]">
               {units.length === 1 ? units[0] : ""}
+            </td>
+
+            <td className="border border-slate-300 px-1.5 py-1.5 text-right text-[10px] font-extrabold text-[#173C38]">
+              {totalCartons > 0 ? totalCartons : "-"}
             </td>
           </tr>
         </tbody>
       </table>
 
+      {/* NOTE */}
       {delivery.note && (
-        <p className="mt-2 text-[12.5px]">
-          <b>Note:</b> {delivery.note}
-        </p>
+        <div className="mt-2 border-l-[3px] border-[#3B9B72] bg-slate-50 px-2.5 py-1.5">
+          <p className="text-[8px] font-bold uppercase tracking-widest text-slate-500">
+            Special Instructions / Note
+          </p>
+          <p className="mt-0.5 whitespace-pre-line text-[9.5px] text-slate-700">
+            {delivery.note}
+          </p>
+        </div>
       )}
-      <p className="mt-3 text-[11.5px] italic text-slate-600">
-        Received the above goods in good condition and correct quantity.
-      </p>
 
-      {/* Signatures */}
-      <div className="mt-14 grid grid-cols-4 gap-5 text-center text-[11.5px] font-semibold text-slate-700">
+      {/* RECEIVING DECLARATION */}
+      <div className="mt-2 border border-slate-200 bg-slate-50 px-2 py-1.5">
+        <p className="text-center text-[9px] font-semibold italic text-slate-600">
+          Received the above-mentioned goods in good condition and correct
+          quantity.
+        </p>
+      </div>
+
+      {/* SIGNATURES */}
+      <div className="mt-10 grid grid-cols-4 gap-4 text-center">
         {[
-          "Prepared by",
-          "Authorised signature",
-          "Delivered by",
-          "Received by (name,seal,date)",
-        ].map((l) => (
-          <div key={l} className="border-t border-slate-700 pt-1">
-            {l}
+          "Prepared By",
+          "Authorised Signature",
+          "Delivered By",
+          "Received By",
+        ].map((label) => (
+          <div key={label}>
+            <div className="mb-1 border-t border-slate-500" />
+            <p className="text-[9px] font-bold uppercase tracking-wide text-slate-700">
+              {label}
+            </p>
           </div>
         ))}
+      </div>
+
+      {/* FOOTER */}
+      <div className="mt-5 border-t-2 border-[#173C38] pt-1.5 text-center">
+        <p className="text-[9px] font-bold uppercase tracking-widest text-[#173C38]">
+          Thank You For Your Business
+        </p>
+
+        <p className="mt-0.5 text-[7.5px] text-slate-400">
+          This is a computer-generated delivery document.
+        </p>
       </div>
     </div>
   );

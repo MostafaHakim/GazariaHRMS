@@ -4,7 +4,7 @@ import { useReactToPrint } from "react-to-print";
 import { Pencil, Printer, Truck, Trash2, Loader2, PackagePlus, FileText } from "lucide-react";
 import { useAppSelector } from "../../hooks/useAppSelector";
 import { useAppDispatch } from "../../hooks/useAppDispatch";
-import { fetchOrder, changeOrderStatus, addOrderDelivery, addOrderStock, deleteOrder } from "../../features/marketing/marketingSlice";
+import { fetchOrder, changeOrderStatus, addOrderDelivery, editOrderDelivery, addOrderStock, deleteOrder } from "../../features/marketing/marketingSlice";
 import { Alert, Modal, Field, inputCls, btnPrimary, btnGhost, th, td, money, fmtDate, today, errMsg } from "../../components/accounts/common";
 import { StatusBadge, STATUS_META, ProgressBar, constructionLabel, qty } from "../../components/marketing/common";
 import ChallanSheet from "../../components/marketing/ChallanSheet";
@@ -25,7 +25,9 @@ const OrderDetail = () => {
   const { id } = useParams();
   const navigate = useNavigate();
   const dispatch = useAppDispatch();
-  const canEdit = ["ADMIN", "MARKETING"].includes(useAppSelector((s) => s.auth.user?.role));
+  const role = useAppSelector((s) => s.auth.user?.role);
+  const canEdit = ["ADMIN", "MARKETING"].includes(role);
+  const isAdmin = role === "ADMIN"; // চালান সংশোধন শুধু অ্যাডমিন
   const { companies, activeCompanyId } = useAppSelector((s) => s.company);
   const company = companies.find((c) => String(c._id) === String(activeCompanyId));
 
@@ -80,15 +82,29 @@ const OrderDetail = () => {
   const openDelivery = () => {
     const cu = order.customer || {};
     setDeliveryModal({
-      date: today(), vehicleNo: "", driverName: "", note: "", qtys: {},
+      date: today(), vehicleNo: "", driverName: "", note: "", qtys: {}, cartons: {},
       shipToName: cu.name || "", shipToAddress: cu.deliveryAddress || cu.address || "", shipToContact: [order.customerRep, cu.phone].filter(Boolean).join(" · "),
+    });
+  };
+  // অ্যাডমিন: আগের ডেলিভারি/চালান সংশোধন (চালান নম্বর ও QR একই থাকে)
+  const openEditDelivery = (d) => {
+    const qtys = {}; const cartons = {}; const oldQtys = {};
+    d.items.forEach((l) => { qtys[l.item] = l.qty; cartons[l.item] = l.cartons || ""; oldQtys[l.item] = l.qty; });
+    setDeliveryModal({
+      editId: d._id, challanNo: d.challanNo, oldQtys, reason: "",
+      date: String(d.date).slice(0, 10), vehicleNo: d.vehicleNo || "", driverName: d.driverName || "", note: d.note || "", qtys, cartons,
+      shipToName: d.shipToName || "", shipToAddress: d.shipToAddress || "", shipToContact: d.shipToContact || "",
     });
   };
   const saveDelivery = async (e) => {
     e.preventDefault();
-    const items = Object.entries(deliveryModal.qtys).filter(([, v]) => Number(v) > 0).map(([item, v]) => ({ item, qty: Number(v) }));
-    const { qtys, ...body } = deliveryModal;
-    void qtys;
+    const items = Object.entries(deliveryModal.qtys).filter(([, v]) => Number(v) > 0).map(([item, v]) => ({ item, qty: Number(v), cartons: Number(deliveryModal.cartons?.[item]) || 0 }));
+    const { qtys, cartons, editId, challanNo, oldQtys, ...body } = deliveryModal;
+    void qtys; void cartons; void challanNo; void oldQtys;
+    if (editId) {
+      if (await run(() => dispatch(editOrderDelivery({ id, deliveryId: editId, body: { ...body, items } })).unwrap(), "Challan updated")) setDeliveryModal(null);
+      return;
+    }
     if (await run(() => dispatch(addOrderDelivery({ id, body: { ...body, items } })).unwrap(), "Delivery recorded — challan ready to print")) setDeliveryModal(null);
   };
 
@@ -217,11 +233,15 @@ const OrderDetail = () => {
                   <li key={d._id} className="space-y-1 p-4 text-sm">
                     <div className="flex items-start justify-between gap-2">
                       <span className="font-medium">{fmtDate(d.date)}{d.challanNo && ` · Challan ${d.challanNo}`}</span>
-                      <button className="inline-flex items-center gap-1 rounded border px-2 py-1 text-xs text-slate-700 hover:bg-slate-50" onClick={() => setChallan(d)}><FileText size={13} /> Challan</button>
+                      <span className="flex gap-1">
+                        {isAdmin && order.status !== "CANCELLED" && <button className="inline-flex items-center gap-1 rounded border px-2 py-1 text-xs text-slate-700 hover:bg-slate-50" onClick={() => openEditDelivery(d)}><Pencil size={13} /> Edit</button>}
+                        <button className="inline-flex items-center gap-1 rounded border px-2 py-1 text-xs text-slate-700 hover:bg-slate-50" onClick={() => setChallan(d)}><FileText size={13} /> Challan</button>
+                      </span>
                     </div>
                     <div className="text-xs text-slate-500">{[d.vehicleNo && `Vehicle ${d.vehicleNo}`, d.shipToName && `To: ${d.shipToName}`, d.createdByName].filter(Boolean).join(" · ")}</div>
+                    {d.editCount > 0 && <div className="text-xs text-amber-700">Edited {d.editCount}× · last by {d.editedByName || "admin"}{d.editedAt ? `, ${fmtDate(d.editedAt)}` : ""}{d.editReason ? ` — ${d.editReason}` : ""}</div>}
                     <ul className="text-slate-700">
-                      {d.items.map((l) => { const it = order.items.find((x) => String(x._id) === String(l.item)); return <li key={String(l.item)}>{[it?.orderNo, it?.style].filter(Boolean).join(" / ")} {it?.itemName} {it?.width} {it?.color} — {qty(l.qty)} {it?.unit}</li>; })}
+                      {d.items.map((l) => { const it = order.items.find((x) => String(x._id) === String(l.item)); return <li key={String(l.item)}>{[it?.orderNo, it?.style].filter(Boolean).join(" / ")} {it?.itemName} {it?.width} {it?.color} — {qty(l.qty)} {it?.unit}{l.cartons > 0 && ` · ${l.cartons} carton`}</li>; })}
                     </ul>
                     {d.note && <div className="text-xs text-slate-500">{d.note}</div>}
                   </li>
@@ -293,12 +313,13 @@ const OrderDetail = () => {
                       <td className={td}>{[i.orderNo, i.style].filter(Boolean).join(" / ")} {i.itemName} {i.width} {i.color}</td>
                       <td className={`${td} text-right tabular-nums`}>{qty(i.qty)} {i.unit}</td>
                       <td className={`${td} text-right tabular-nums`}>{qty(i.stockQty)}</td>
-                      <td className={`${td} w-36`}><input type="number" min="0" step="any" className={`${inputCls} text-right`} value={stockModal.qtys[i._id] ?? ""} onChange={(e) => setStockModal((s) => ({ ...s, qtys: { ...s.qtys, [i._id]: e.target.value } }))} /></td>
+                      <td className={`${td} w-36`}><input type="number" min="0" max={Math.max(0, Math.round(i.qty * 1.05 * 10000) / 10000 - (i.stockQty || 0))} step="any" className={`${inputCls} text-right`} value={stockModal.qtys[i._id] ?? ""} onChange={(e) => setStockModal((s) => ({ ...s, qtys: { ...s.qtys, [i._id]: e.target.value } }))} /></td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
+            <p className="text-xs text-slate-500">Stock per item cannot exceed the ordered quantity by more than 5%, because more than that can never be delivered.</p>
             <Field label="Note"><input className={inputCls} value={stockModal.note} onChange={(e) => setStockModal((s) => ({ ...s, note: e.target.value }))} /></Field>
             <div className="flex justify-end gap-2">
               <button type="button" className={btnGhost} onClick={() => setStockModal(null)}>Cancel</button>
@@ -309,11 +330,11 @@ const OrderDetail = () => {
       )}
 
       {deliveryModal && (
-        <Modal title="Delivery & challan" onClose={() => setDeliveryModal(null)} wide>
+        <Modal title={deliveryModal.editId ? `Edit challan ${deliveryModal.challanNo}` : "Delivery & challan"} onClose={() => setDeliveryModal(null)} wide>
           <form className="space-y-3" onSubmit={saveDelivery}>
             <div className="grid gap-3 sm:grid-cols-4">
               <Field label="Delivery date"><input type="date" className={inputCls} value={deliveryModal.date} onChange={(e) => setDeliveryModal((s) => ({ ...s, date: e.target.value }))} required /></Field>
-              <Field label="Challan no"><input className={`${inputCls} bg-slate-50 text-slate-500`} value="Auto-generated" disabled /></Field>
+              <Field label="Challan no"><input className={`${inputCls} bg-slate-50 text-slate-500`} value={deliveryModal.editId ? deliveryModal.challanNo : "Auto-generated"} disabled /></Field>
               <Field label="Vehicle"><LookupSelect kind="VEHICLE" value={deliveryModal.vehicleNo} onChange={(v) => setDeliveryModal((s) => ({ ...s, vehicleNo: v }))} placeholder="Select vehicle" addLabel="New vehicle number" onError={setError} /></Field>
               <Field label="Driver"><LookupSelect kind="DRIVER" value={deliveryModal.driverName} onChange={(v) => setDeliveryModal((s) => ({ ...s, driverName: v }))} placeholder="Select driver" addLabel="New driver name" onError={setError} /></Field>
             </div>
@@ -338,11 +359,13 @@ const OrderDetail = () => {
             </div>
             <div className="overflow-x-auto rounded-lg border">
               <table className="w-full">
-                <thead><tr><th className={th}>Item</th><th className={`${th} text-right`}>Pending</th><th className={`${th} text-right`}>In stock</th><th className={`${th} text-right`}>Deliver now</th></tr></thead>
+                <thead><tr><th className={th}>Item</th><th className={`${th} text-right`}>Pending</th><th className={`${th} text-right`}>In stock</th><th className={`${th} text-right`}>Deliver now</th><th className={`${th} text-right`}>Cartons</th></tr></thead>
                 <tbody>
                   {order.items.map((i) => {
-                    const bal = Math.max(0, i.qty - i.deliveredQty);
-                    const inStock = Math.max(0, (i.stockQty || 0) - (i.deliveredQty || 0));
+                    // এডিটে এই চালানের পুরনো পরিমাণ ফেরত ধরে হিসাব
+                    const mine = deliveryModal.editId ? deliveryModal.oldQtys[i._id] || 0 : 0;
+                    const bal = Math.max(0, i.qty - (i.deliveredQty - mine));
+                    const inStock = Math.max(0, (i.stockQty || 0) - (i.deliveredQty - mine));
                     return (
                       <tr key={i._id}>
                         <td className={td}>{[i.orderNo, i.style].filter(Boolean).join(" / ")} {i.itemName} {i.width} {i.color}</td>
@@ -354,17 +377,21 @@ const OrderDetail = () => {
                             <button type="button" title="Fill the most that is in stock" className="rounded border px-2 py-2 text-xs text-slate-600 hover:bg-slate-50" onClick={() => setDeliveryModal((s) => ({ ...s, qtys: { ...s.qtys, [i._id]: Math.min(bal, inStock) } }))}>All</button>
                           </div>
                         </td>
+                        <td className={`${td} w-28`}>
+                          <input type="number" min="0" step="1" placeholder="0" className={`${inputCls} text-right`} value={deliveryModal.cartons?.[i._id] ?? ""} onChange={(e) => setDeliveryModal((s) => ({ ...s, cartons: { ...s.cartons, [i._id]: e.target.value } }))} />
+                        </td>
                       </tr>
                     );
                   })}
                 </tbody>
               </table>
             </div>
+            {deliveryModal.editId && <Field label="Reason for edit (optional)"><input className={inputCls} placeholder="e.g. wrong quantity entered" value={deliveryModal.reason} onChange={(e) => setDeliveryModal((s) => ({ ...s, reason: e.target.value }))} /></Field>}
             <Field label="Note"><input className={inputCls} value={deliveryModal.note} onChange={(e) => setDeliveryModal((s) => ({ ...s, note: e.target.value }))} /></Field>
             <p className="text-xs text-slate-500">Only stock added to this job can be delivered. Up to 5% above the ordered quantity is accepted per item. The job becomes “Delivered” once every item is fully delivered.</p>
             <div className="flex justify-end gap-2">
               <button type="button" className={btnGhost} onClick={() => setDeliveryModal(null)}>Cancel</button>
-              <button className={btnPrimary} disabled={busy}>Save delivery</button>
+              <button className={btnPrimary} disabled={busy}>{deliveryModal.editId ? "Save changes" : "Save delivery"}</button>
             </div>
           </form>
         </Modal>

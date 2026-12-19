@@ -45,6 +45,7 @@ import MarketingCustomers from "../pages/marketing/Customers";
 import MarketingBuyers from "../pages/marketing/Buyers";
 import PartyProfile from "../pages/marketing/PartyProfile";
 import Login from "../pages/Login";
+import PublicChallan from "../pages/PublicChallan";
 import ProtectedRoute from "../components/auth/ProtectedRoute";
 
 // কোম্পানি বদলালে অ্যাকাউন্টস পেজ নতুন করে লোড হবে
@@ -64,6 +65,8 @@ const AppRoutes = () => {
     <BrowserRouter>
       <Routes>
         <Route path="/login" element={<Login />} />
+        {/* QR স্ক্যান: লগইন ছাড়া চালান দেখা */}
+        <Route path="/challan/:token" element={<PublicChallan />} />
 
         <Route element={<ProtectedRoute />}>
         <Route element={<AdminLayout />}>

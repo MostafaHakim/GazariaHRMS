@@ -108,6 +108,13 @@ const stockInSchema = new Schema({
 const deliverySchema = new Schema({
   date: { type: Date, required: true },
   challanNo: { type: String, default: "", trim: true }, // নতুন ডেলিভারিতে কন্ট্রোলার বাধ্যতামূলক করে (পুরনো ডেটা ভাঙে না)
+  // চালানের QR কোডে থাকা পাবলিক লিংকের গোপন টোকেন (লগইন ছাড়া চালান দেখার জন্য)
+  publicToken: { type: String, default: "", trim: true },
+  // অ্যাডমিন এডিট করলে: কতবার, কখন, কে, কেন
+  editCount: { type: Number, default: 0, min: 0 },
+  editedAt: { type: Date, default: null },
+  editedByName: { type: String, default: "" },
+  editReason: { type: String, default: "", trim: true },
   vehicleNo: { type: String, default: "", trim: true },
   driverName: { type: String, default: "", trim: true },
   // ডেলিভারি চালানে ছাপার জন্য ঠিকানার স্ন্যাপশট (পরে কোম্পানি/কাস্টমারের ঠিকানা বদলালেও পুরনো চালান একই থাকবে)
@@ -118,7 +125,8 @@ const deliverySchema = new Schema({
   shipToName: { type: String, default: "", trim: true },
   shipToAddress: { type: String, default: "", trim: true },
   shipToContact: { type: String, default: "", trim: true },
-  items: [{ _id: false, item: { type: Schema.Types.ObjectId, required: true }, qty: { type: Number, required: true, min: 0.0001 } }],
+  // cartons = এই চালানে এই আইটেমের কতটি কার্টুন যাচ্ছে (যেমন ১০০০০০ মিটার = ১০০০ কার্টুন)
+  items: [{ _id: false, item: { type: Schema.Types.ObjectId, required: true }, qty: { type: Number, required: true, min: 0.0001 }, cartons: { type: Number, default: 0, min: 0 } }],
   note: { type: String, default: "", trim: true },
   createdBy: ref("User", { default: null }),
   createdByName: { type: String, default: "" },
@@ -185,6 +193,7 @@ orderSchema.index({ company: 1, category: 1, orderDate: -1 });
 // jobNo ফাঁকা থাকা পুরনো অর্ডারগুলো ইউনিক চেকের বাইরে
 orderSchema.index({ company: 1, jobNo: 1 }, { unique: true, partialFilterExpression: { jobNo: { $type: "string", $gt: "" } } });
 orderSchema.index({ company: 1, "deliveries.challanNo": 1 });
+orderSchema.index({ "deliveries.publicToken": 1 }); // QR থেকে পাবলিক চালান খোঁজার জন্য
 orderSchema.index({ company: 1, orderDate: -1 });
 
 module.exports = {

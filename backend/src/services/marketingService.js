@@ -1,3 +1,4 @@
+const crypto = require("crypto");
 const mongoose = require("mongoose");
 const { AcCounter } = require("../models/Accounts");
 const { UNITS, CONSTRUCTIONS } = require("../models/Marketing");
@@ -107,6 +108,10 @@ const nextChallanNo = async (companyId, date) => {
   return `CH-${year}-${String(c.seq).padStart(4, "0")}`;
 };
 
+// QR-এর জন্য অনুমান-অযোগ্য টোকেন (৩২ বাইট এনট্রপির ২৪ অক্ষর: ১৪৪ বিট)
+const newPublicToken = () => crypto.randomBytes(18).toString("base64url");
+const PUBLIC_TOKEN_RE = /^[A-Za-z0-9_-]{24}$/;
+
 const allowedNextStatuses = (order) => {
   const next = [...(TRANSITIONS[order.status] || [])];
   if (order.status === "ON_HOLD" && order.onHoldFrom) next.unshift(order.onHoldFrom);
@@ -129,4 +134,6 @@ module.exports = {
   nextOrderNo,
   nextChallanNo,
   allowedNextStatuses,
+  newPublicToken,
+  PUBLIC_TOKEN_RE,
 };

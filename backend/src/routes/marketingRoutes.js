@@ -7,6 +7,7 @@ const router = express.Router();
 // দেখতে পারবে: ADMIN, MARKETING, ACCOUNTS | লিখতে পারবে: ADMIN, MARKETING (HR ঢুকতে পারবে না)
 const canView = authorize("ADMIN", "MARKETING", "ACCOUNTS");
 const canEdit = authorize("ADMIN", "MARKETING");
+const adminOnly = authorize("ADMIN"); // চালান সংশোধন শুধু অ্যাডমিন
 
 router.get("/meta", canView, c.meta);
 router.get("/summary", canView, c.summary);
@@ -38,5 +39,6 @@ router.delete("/orders/:id", canEdit, c.deleteOrder);
 router.post("/orders/:id/status", canEdit, c.changeStatus);
 router.post("/orders/:id/stock", canEdit, c.addStock);
 router.post("/orders/:id/deliveries", canEdit, c.addDelivery);
+router.put("/orders/:id/deliveries/:deliveryId", adminOnly, c.editDelivery);
 
 module.exports = router;

@@ -311,6 +311,13 @@ exports.getOrder = async (req, res, next) => {
       .populate("createdBy", "name")
       .lean();
     if (!order) return bad(res, "Order not found", 404);
+    // QR চালু হওয়ার আগের পুরনো চালানগুলোর জন্য টোকেন একবার বানিয়ে রাখা
+    for (const d of order.deliveries || []) {
+      if (d.publicToken) continue;
+      const tok = svc.newPublicToken();
+      await MkOrder.updateOne({ _id: order._id, "deliveries._id": d._id }, { $set: { "deliveries.$.publicToken": tok } }, { timestamps: false });
+      d.publicToken = tok;
+    }
     res.json({ success: true, order: decorate(order) });
   } catch (e) { next(e); }
 };
@@ -537,7 +544,15 @@ exports.addStock = async (req, res, next) => {
       if (!item) return bad(res, "One of the items is not part of this job");
       if (seen.has(String(item._id))) return bad(res, `${item.itemName} appears twice in this entry`);
       seen.add(String(item._id));
-      applied.push({ item, qty: svc.round4(Number(l.qty)) });
+      const addQty = svc.round4(Number(l.qty));
+      // অর্ডারের চেয়ে (সহনসীমা সহ) বেশি স্টক জমা করা যাবে না — কারণ তার বেশি ডেলিভারি দেওয়াই যাবে না
+      const stockCap = svc.round4(item.qty * (1 + svc.OVER_DELIVERY_TOLERANCE));
+      const newStock = svc.round4((item.stockQty || 0) + addQty);
+      if (newStock > stockCap) {
+        const room = Math.max(0, svc.round4(stockCap - (item.stockQty || 0)));
+        return bad(res, `${item.itemName}: stock would become ${newStock} ${item.unit}, which is more than the ordered quantity (${item.qty}) plus ${svc.OVER_DELIVERY_TOLERANCE * 100}% tolerance. You can add at most ${room} ${item.unit} more.`);
+      }
+      applied.push({ item, qty: addQty });
     }
     applied.forEach(({ item, qty }) => { item.stockQty = svc.round4((item.stockQty || 0) + qty); });
     order.stockIns.push({
@@ -579,13 +594,15 @@ exports.addDelivery = async (req, res, next) => {
       if (seen.has(String(item._id))) return bad(res, `${item.itemName} appears twice in this delivery`);
       seen.add(String(item._id));
       const qty = svc.round4(Number(l.qty));
+      const cartons = Number(l.cartons) || 0;
+      if (cartons < 0 || !Number.isInteger(cartons)) return bad(res, `${item.itemName}: cartons must be a whole number (0 or more)`);
       const inStock = svc.round4((item.stockQty || 0) - (item.deliveredQty || 0));
       if (qty > inStock) return bad(res, `${item.itemName}: only ${inStock} ${item.unit} in stock for this job. Add stock first.`);
       const cap = svc.round4(item.qty * (1 + svc.OVER_DELIVERY_TOLERANCE));
       if (svc.round4(item.deliveredQty + qty) > cap) {
         return bad(res, `${item.itemName}: delivery would exceed the ordered quantity (${item.qty}) by more than ${svc.OVER_DELIVERY_TOLERANCE * 100}%`);
       }
-      applied.push({ item, qty });
+      applied.push({ item, qty, cartons });
     }
 
     // কোম্পানির ঠিকানা সবসময় Company Profile থেকে; ডেলিভারি ঠিকানা না দিলে কাস্টমারের ডেলিভারি/মূল ঠিকানা
@@ -598,6 +615,7 @@ exports.addDelivery = async (req, res, next) => {
     order.deliveries.push({
       date,
       challanNo,
+      publicToken: svc.newPublicToken(),
       vehicleNo: text(b.vehicleNo),
       driverName: text(b.driverName),
       note: text(b.note),
@@ -608,7 +626,7 @@ exports.addDelivery = async (req, res, next) => {
       shipToName: text(b.shipToName, cust.name || ""),
       shipToAddress: text(b.shipToAddress, cust.deliveryAddress || cust.address || ""),
       shipToContact: text(b.shipToContact, [cust.contactPerson, cust.phone].filter(Boolean).join(" · ")),
-      items: applied.map(({ item, qty }) => ({ item: item._id, qty })),
+      items: applied.map(({ item, qty, cartons }) => ({ item: item._id, qty, cartons })),
       createdBy: req.user._id,
       createdByName: actorName(req),
     });
@@ -624,6 +642,133 @@ exports.addDelivery = async (req, res, next) => {
 
     await writeAudit(req, { action: "ORDER_DELIVERY", module: "MARKETING", targetId: order._id, details: { jobNo: order.jobNo, orderNo: order.orderNo, challanNo, status: order.status } });
     res.status(201).json({ success: true, order });
+  } catch (e) { next(e); }
+};
+
+// ডেলিভারি/চালান সংশোধন (শুধু ADMIN — রুটে authorize করা)। চালান নম্বর ও QR টোকেন অপরিবর্তিত থাকে।
+// পুরনো পরিমাণ ফেরত ধরে নতুন পরিমাণ আবার স্টক ও অর্ডার সীমার বিপরীতে যাচাই হয়।
+exports.editDelivery = async (req, res, next) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id) || !mongoose.isValidObjectId(req.params.deliveryId)) return bad(res, "Invalid id");
+    const order = await MkOrder.findOne({ _id: req.params.id, company: req.companyId });
+    if (!order) return bad(res, "Job not found", 404);
+    if (order.status === "CANCELLED") return bad(res, "A cancelled job cannot be edited");
+    const delivery = order.deliveries.id(req.params.deliveryId);
+    if (!delivery) return bad(res, "Delivery not found", 404);
+
+    const b = req.body || {};
+    const date = b.date ? svc.parseDate(b.date) : delivery.date;
+    if (date === undefined) return bad(res, "Invalid delivery date");
+    const lines = (Array.isArray(b.items) ? b.items : []).filter((l) => Number(l?.qty) > 0);
+    if (!lines.length) return bad(res, "Enter a delivered quantity for at least one item");
+
+    // এই ডেলিভারির পুরনো পরিমাণ আইটেম অনুযায়ী
+    const oldQty = new Map();
+    delivery.items.forEach((l) => oldQty.set(String(l.item), (oldQty.get(String(l.item)) || 0) + l.qty));
+
+    const seen = new Set();
+    const newLines = [];
+    for (const l of lines) {
+      const item = mongoose.isValidObjectId(l.item) ? order.items.id(l.item) : null;
+      if (!item) return bad(res, "One of the delivered items is not part of this job");
+      const key = String(item._id);
+      if (seen.has(key)) return bad(res, `${item.itemName} appears twice in this delivery`);
+      seen.add(key);
+      const qty = svc.round4(Number(l.qty));
+      const cartons = Number(l.cartons) || 0;
+      if (cartons < 0 || !Number.isInteger(cartons)) return bad(res, `${item.itemName}: cartons must be a whole number (0 or more)`);
+      // এই ডেলিভারি বাদে বাকি ডেলিভারিতে এই আইটেম কত গেছে
+      const others = svc.round4((item.deliveredQty || 0) - (oldQty.get(key) || 0));
+      const inStock = svc.round4((item.stockQty || 0) - others);
+      if (qty > inStock) return bad(res, `${item.itemName}: only ${Math.max(0, inStock)} ${item.unit} available for this challan. Add stock first.`);
+      const cap = svc.round4(item.qty * (1 + svc.OVER_DELIVERY_TOLERANCE));
+      if (svc.round4(others + qty) > cap) return bad(res, `${item.itemName}: total delivery would exceed the ordered quantity (${item.qty}) by more than ${svc.OVER_DELIVERY_TOLERANCE * 100}%`);
+      newLines.push({ item: item._id, qty, cartons });
+    }
+
+    const summarize = (arr) => arr.map((l) => ({ item: String(l.item), qty: l.qty, cartons: l.cartons || 0 }));
+    const before = { date: delivery.date, vehicleNo: delivery.vehicleNo, driverName: delivery.driverName, shipToName: delivery.shipToName, shipToAddress: delivery.shipToAddress, shipToContact: delivery.shipToContact, note: delivery.note, items: summarize(delivery.items) };
+
+    // আইটেমের deliveredQty নতুন করে হিসাব: (অন্য ডেলিভারি) + (এই ডেলিভারির নতুন পরিমাণ)
+    const newQty = new Map(newLines.map((l) => [String(l.item), l.qty]));
+    new Set([...oldQty.keys(), ...newQty.keys()]).forEach((key) => {
+      const item = order.items.id(key);
+      if (!item) return;
+      item.deliveredQty = Math.max(0, svc.round4((item.deliveredQty || 0) - (oldQty.get(key) || 0) + (newQty.get(key) || 0)));
+    });
+
+    const text = (v, fallback = "") => (v === undefined || v === null ? fallback : String(v).trim());
+    delivery.date = date;
+    delivery.vehicleNo = text(b.vehicleNo, delivery.vehicleNo);
+    delivery.driverName = text(b.driverName, delivery.driverName);
+    delivery.note = text(b.note, delivery.note);
+    delivery.shipToName = text(b.shipToName, delivery.shipToName);
+    delivery.shipToAddress = text(b.shipToAddress, delivery.shipToAddress);
+    delivery.shipToContact = text(b.shipToContact, delivery.shipToContact);
+    delivery.items = newLines;
+    delivery.editCount = (delivery.editCount || 0) + 1;
+    delivery.editedAt = new Date();
+    delivery.editedByName = actorName(req);
+    delivery.editReason = text(b.reason);
+    if (!delivery.publicToken) delivery.publicToken = svc.newPublicToken();
+
+    // স্ট্যাটাস মিলিয়ে নেওয়া: পরিমাণ কমলে DELIVERED → PARTIAL, বাড়লে PARTIAL → DELIVERED।
+    // হাতে "Close as delivered" করা অর্ডার (কম পরিমাণে বন্ধ) আগের অবস্থায় থাকবে।
+    const from = order.status;
+    const complete = order.items.every((i) => i.deliveredQty >= i.qty);
+    if (from === "PARTIAL_DELIVERED" && complete) order.status = "DELIVERED";
+    else if (from === "DELIVERED" && !complete) {
+      const lastToDelivered = [...order.statusHistory].reverse().find((h) => h.to === "DELIVERED");
+      if (lastToDelivered && /^Delivery recorded/.test(lastToDelivered.note || "")) order.status = "PARTIAL_DELIVERED";
+    }
+    if (order.status !== from) {
+      order.statusHistory.push({ from, to: order.status, by: req.user._id, byName: actorName(req), note: `Challan ${delivery.challanNo} edited` });
+    }
+    order.updatedBy = req.user._id;
+    await order.save();
+
+    await writeAudit(req, { action: "ORDER_DELIVERY_EDIT", module: "MARKETING", targetId: order._id, details: { jobNo: order.jobNo, orderNo: order.orderNo, challanNo: delivery.challanNo, reason: delivery.editReason, before, after: { date, vehicleNo: delivery.vehicleNo, driverName: delivery.driverName, shipToName: delivery.shipToName, shipToAddress: delivery.shipToAddress, shipToContact: delivery.shipToContact, note: delivery.note, items: summarize(newLines) }, status: order.status } });
+
+    const fresh = await MkOrder.findById(order._id).populate("customer").populate("buyer").populate("category", "name").populate("salesPerson", "name").populate("createdBy", "name").lean();
+    res.json({ success: true, order: decorate(fresh) });
+  } catch (e) { next(e); }
+};
+
+// ============ পাবলিক চালান (QR স্ক্যান; লগইন লাগে না) ============
+// শুধু ওই চালানের প্রয়োজনীয় তথ্য — দাম, মোট, ইন্টারনাল নোট/স্ট্যাটাস ইত্যাদি কিছুই যায় না।
+exports.publicChallan = async (req, res, next) => {
+  try {
+    const token = String(req.params.token || "");
+    if (!svc.PUBLIC_TOKEN_RE.test(token)) return bad(res, "Challan not found", 404);
+    const order = await MkOrder.findOne({ "deliveries.publicToken": token })
+      .select("jobNo orderNo workOrderNo bookingNo buyerPO customerRep salesRep category buyer customer salesPerson items.orderNo items.style items.itemName items.width items.color items.composition items.unit deliveries")
+      .populate("customer", "name address")
+      .populate("buyer", "name")
+      .populate("category", "name")
+      .populate("salesPerson", "name")
+      .lean();
+    const d = order && (order.deliveries || []).find((x) => x.publicToken === token);
+    if (!d) return bad(res, "Challan not found", 404);
+
+    res.set({ "Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow" });
+    res.json({
+      success: true,
+      order: {
+        jobNo: order.jobNo, orderNo: order.orderNo, workOrderNo: order.workOrderNo, bookingNo: order.bookingNo, buyerPO: order.buyerPO,
+        customerRep: order.customerRep, salesRep: order.salesRep,
+        category: order.category ? { name: order.category.name } : null,
+        buyer: order.buyer ? { name: order.buyer.name } : null,
+        customer: order.customer ? { name: order.customer.name, address: order.customer.address } : null,
+        salesPerson: order.salesPerson ? { name: order.salesPerson.name } : null,
+        items: order.items,
+      },
+      delivery: {
+        date: d.date, challanNo: d.challanNo, vehicleNo: d.vehicleNo, driverName: d.driverName,
+        fromName: d.fromName, fromAddress: d.fromAddress, fromPhone: d.fromPhone,
+        customerAddress: d.customerAddress, shipToName: d.shipToName, shipToAddress: d.shipToAddress, shipToContact: d.shipToContact,
+        note: d.note, items: d.items, publicToken: d.publicToken, editCount: d.editCount || 0, editedAt: d.editedAt,
+      },
+    });
   } catch (e) { next(e); }
 };
 

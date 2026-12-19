@@ -29,6 +29,7 @@ const groupRoutes = require("./routes/groupRoutes");
 const userAccessRoutes = require("./routes/userAccessRoutes");
 const punchRoutes = require("./routes/punchRoutes");
 const marketingRoutes = require("./routes/marketingRoutes");
+const publicRoutes = require("./routes/publicRoutes");
 
 const {
   protect,
@@ -123,6 +124,9 @@ app.get("/api/health", (req, res) => {
 
 // Auth (login খোলা; বাকি রুটগুলো প্রতিটি নিজে protect করে)
 app.use("/api/auth", authRoutes);
+
+// পাবলিক চালান (QR স্ক্যান) — লগইন ছাড়া; অবশ্যই protect-এর আগে
+app.use("/api/public", publicRoutes);
 
 // এর পর থেকে সব /api রুটে লগইন লাগবে
 app.use("/api", protect);
