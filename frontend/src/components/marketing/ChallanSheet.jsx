@@ -14,7 +14,9 @@ const value = "px-2 py-1 text-[10.5px] font-semibold text-slate-800";
 // .env এ VITE_PUBLIC_APP_URL=https://your-site.com দিন; না দিলে বর্তমান ঠিকানা (window.location.origin) ব্যবহার হবে।
 export const challanPublicUrl = (token) => {
   if (!token) return "";
-  const base = String(import.meta.env.VITE_PUBLIC_APP_URL || window.location.origin).replace(/\/+$/, "");
+  const base = String(
+    import.meta.env.VITE_PUBLIC_APP_URL || window.location.origin,
+  ).replace(/\/+$/, "");
   return `${base}/challan/${token}`;
 };
 
@@ -77,7 +79,7 @@ const ChallanSheet = ({ order, delivery }) => {
     "border border-slate-300 px-1.5 py-[4px] text-[9.5px] leading-tight text-slate-700";
 
   const head =
-    "border border-[#173C38] bg-[#173C38] px-1.5 py-1.5 text-left text-[8.5px] font-bold uppercase tracking-wide text-white";
+    "border border-[#173C38] bg-[#173C38] px-1.5 py-1.5 text-left text-[8.5px] font-bold uppercase tracking-wide !text-white";
 
   return (
     <div
@@ -160,7 +162,8 @@ const ChallanSheet = ({ order, delivery }) => {
           </p>
           {delivery.editCount > 0 && (
             <p className="text-[8px] font-bold uppercase tracking-wider text-amber-700">
-              Revised{delivery.editedAt ? ` · ${fmtDate(delivery.editedAt)}` : ""}
+              Revised
+              {delivery.editedAt ? ` · ${fmtDate(delivery.editedAt)}` : ""}
             </p>
           )}
         </div>
