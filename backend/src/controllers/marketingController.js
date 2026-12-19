@@ -741,7 +741,7 @@ exports.publicChallan = async (req, res, next) => {
     const token = String(req.params.token || "");
     if (!svc.PUBLIC_TOKEN_RE.test(token)) return bad(res, "Challan not found", 404);
     const order = await MkOrder.findOne({ "deliveries.publicToken": token })
-      .select("jobNo orderNo workOrderNo bookingNo buyerPO customerRep salesRep category buyer customer salesPerson items.orderNo items.style items.itemName items.width items.color items.composition items.unit deliveries")
+      .select("-statusHistory -stockIns")
       .populate("customer", "name address")
       .populate("buyer", "name")
       .populate("category", "name")
@@ -760,7 +760,8 @@ exports.publicChallan = async (req, res, next) => {
         buyer: order.buyer ? { name: order.buyer.name } : null,
         customer: order.customer ? { name: order.customer.name, address: order.customer.address } : null,
         salesPerson: order.salesPerson ? { name: order.salesPerson.name } : null,
-        items: order.items,
+        // আইটেম থেকে শুধু চালানে ছাপার তথ্য (দাম/পরিমাণ/স্টক নয়); _id লাগবে চালানের লাইনের সঙ্গে মেলাতে
+        items: (order.items || []).map((i) => ({ _id: i._id, orderNo: i.orderNo, style: i.style, itemName: i.itemName, width: i.width, color: i.color, composition: i.composition, unit: i.unit })),
       },
       delivery: {
         date: d.date, challanNo: d.challanNo, vehicleNo: d.vehicleNo, driverName: d.driverName,
